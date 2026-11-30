@@ -1,0 +1,2328 @@
+{
+  "experiment": "E3",
+  "passed": false,
+  "rate": 10,
+  "warmupSec": 10,
+  "outageSec": 300,
+  "results": [
+    {
+      "case": "Paiements acceptés (202)",
+      "expected": "3100",
+      "observed": "3100 / 3100",
+      "ok": true
+    },
+    {
+      "case": "Temps d'acceptation p95 pendant la panne",
+      "expected": "< 500 ms (aucun appel au prestataire dans la requête)",
+      "observed": "30.2 ms (nominal : 45.3 ms)",
+      "ok": true
+    },
+    {
+      "case": "Paiements en attente au plus fort de la panne",
+      "expected": "en PENDING_PROVIDER ou REQUESTED, aucun refusé",
+      "observed": "{\"AUTHORISED\":100,\"PENDING_PROVIDER\":3000}",
+      "ok": true
+    },
+    {
+      "case": "Appels reçus par le prestataire pendant la panne",
+      "expected": "bien moins que les paiements créés : le disjoncteur coupe les appels (RES-2)",
+      "observed": "56 appels pour 3000 paiements ; dernière minute de panne : 6 appels",
+      "ok": true
+    },
+    {
+      "case": "Reprise des appels après le retour du prestataire",
+      "expected": "≤ 35 s (le disjoncteur reste ouvert 30 s au plus, ADR-08)",
+      "observed": "31.3 s",
+      "ok": true
+    },
+    {
+      "case": "Tous les paiements autorisés après le retour du prestataire",
+      "expected": "< 60 s (RES-1)",
+      "observed": "69 s",
+      "ok": false
+    },
+    {
+      "case": "Paiements perdus",
+      "expected": "0",
+      "observed": "0",
+      "ok": true
+    },
+    {
+      "case": "Doubles autorisations (autorisations créées − paiements)",
+      "expected": "0",
+      "observed": "0",
+      "ok": true
+    }
+  ],
+  "samples": [
+    {
+      "t": 1,
+      "calls": 7,
+      "authorisations": 7,
+      "mode": "NONE"
+    },
+    {
+      "t": 2,
+      "calls": 16,
+      "authorisations": 16,
+      "mode": "NONE"
+    },
+    {
+      "t": 3,
+      "calls": 26,
+      "authorisations": 26,
+      "mode": "NONE"
+    },
+    {
+      "t": 4,
+      "calls": 35,
+      "authorisations": 35,
+      "mode": "NONE"
+    },
+    {
+      "t": 5.1,
+      "calls": 44,
+      "authorisations": 44,
+      "mode": "NONE"
+    },
+    {
+      "t": 6.1,
+      "calls": 54,
+      "authorisations": 54,
+      "mode": "NONE"
+    },
+    {
+      "t": 7.1,
+      "calls": 63,
+      "authorisations": 63,
+      "mode": "NONE"
+    },
+    {
+      "t": 8.1,
+      "calls": 72,
+      "authorisations": 72,
+      "mode": "NONE"
+    },
+    {
+      "t": 9.1,
+      "calls": 82,
+      "authorisations": 82,
+      "mode": "NONE"
+    },
+    {
+      "t": 10.1,
+      "calls": 91,
+      "authorisations": 91,
+      "mode": "NONE"
+    },
+    {
+      "t": 11.1,
+      "calls": 100,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 12.1,
+      "calls": 108,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 13.2,
+      "calls": 118,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 14.2,
+      "calls": 120,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 15.2,
+      "calls": 128,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 16.2,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 17.2,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 18.2,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 19.2,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 20.2,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 21.2,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 22.3,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 23.3,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 24.3,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 25.3,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 26.3,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 27.3,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 28.3,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 29.3,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 30.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 31.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 32.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 33.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 34.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 35.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 36.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 37.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 38.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 39.4,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 40.5,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 41.5,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 42.5,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 43.5,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 44.5,
+      "calls": 129,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 45.5,
+      "calls": 130,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 46.5,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 47.5,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 48.5,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 49.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 50.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 51.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 52.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 53.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 54.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 55.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 56.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 57.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 58.6,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 59.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 60.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 61.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 62.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 63.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 64.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 65.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 66.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 67.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 68.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 69.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 70.7,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 71.8,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 72.8,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 73.8,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 74.8,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 75.8,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 76.8,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 77.8,
+      "calls": 132,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 78.8,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 79.8,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 80.8,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 81.8,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 82.8,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 83.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 84.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 85.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 86.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 87.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 88.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 89.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 90.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 91.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 92.9,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 94,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 95,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 96,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 97,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 98,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 99,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 100,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 101,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 102,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 103,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 104,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 105,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 106.1,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 107.1,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 108.1,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 109.1,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 110.1,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 111.1,
+      "calls": 135,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 112.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 113.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 114.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 115.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 116.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 117.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 118.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 119.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 120.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 121.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 122.1,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 123.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 124.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 125.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 126.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 127.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 128.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 129.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 130.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 131.2,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 132.3,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 133.3,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 134.3,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 135.3,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 136.3,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 137.3,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 138.3,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 139.3,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 140.4,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 141.4,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 142.4,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 143.4,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 144.4,
+      "calls": 138,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 145.4,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 146.4,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 147.4,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 148.4,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 149.4,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 150.4,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 151.4,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 152.4,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 153.5,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 154.5,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 155.5,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 156.5,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 157.5,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 158.5,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 159.5,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 160.5,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 161.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 162.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 163.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 164.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 165.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 166.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 167.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 168.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 169.6,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 170.7,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 171.7,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 172.7,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 173.7,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 174.7,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 175.7,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 176.7,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 177.7,
+      "calls": 141,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 178.7,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 179.7,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 180.7,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 181.7,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 182.7,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 183.7,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 184.7,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 185.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 186.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 187.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 188.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 189.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 190.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 191.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 192.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 193.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 194.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 195.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 196.8,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 197.9,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 198.9,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 199.9,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 200.9,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 201.9,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 202.9,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 203.9,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 204.9,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 206,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 207,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 208,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 209,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 210,
+      "calls": 144,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 211,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 212,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 213,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 214.1,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 215.1,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 216.1,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 217.1,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 218.1,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 219.1,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 220.1,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 221.1,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 222.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 223.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 224.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 225.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 226.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 227.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 228.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 229.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 230.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 231.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 232.2,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 233.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 234.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 235.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 236.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 237.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 238.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 239.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 240.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 241.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 242.3,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 243.4,
+      "calls": 147,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 244.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 245.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 246.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 247.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 248.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 249.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 250.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 251.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 252.4,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 253.5,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 254.5,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 255.5,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 256.5,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 257.5,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 258.5,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 259.5,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 260.5,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 261.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 262.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 263.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 264.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 265.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 266.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 267.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 268.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 269.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 270.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 271.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 272.6,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 273.7,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 274.7,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 275.7,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 276.7,
+      "calls": 150,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 277.7,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 278.7,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 279.7,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 280.7,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 281.7,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 282.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 283.7,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 284.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 285.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 286.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 287.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 288.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 289.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 290.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 291.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 292.8,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 293.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 294.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 295.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 296.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 297.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 298.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 299.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 300.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 301.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 302.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 303.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 304.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 305.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 306.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 307.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 308.9,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 310,
+      "calls": 153,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 311,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "TIMEOUT"
+    },
+    {
+      "t": 312,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 313,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 314,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 315,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 316,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 317,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 318.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 319.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 320.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 321.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 322.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 323.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 324.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 325.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 326.1,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 327.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 328.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 329.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 330.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 331.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 332.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 333.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 334.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 335.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 336.2,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 337.3,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 338.3,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 339.3,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 340.3,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 341.3,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 342.3,
+      "calls": 156,
+      "authorisations": 100,
+      "mode": "NONE"
+    },
+    {
+      "t": 343.3,
+      "calls": 159,
+      "authorisations": 103,
+      "mode": "NONE"
+    },
+    {
+      "t": 344.3,
+      "calls": 283,
+      "authorisations": 227,
+      "mode": "NONE"
+    },
+    {
+      "t": 345.3,
+      "calls": 384,
+      "authorisations": 328,
+      "mode": "NONE"
+    },
+    {
+      "t": 346.3,
+      "calls": 456,
+      "authorisations": 400,
+      "mode": "NONE"
+    },
+    {
+      "t": 347.3,
+      "calls": 555,
+      "authorisations": 499,
+      "mode": "NONE"
+    },
+    {
+      "t": 348.3,
+      "calls": 654,
+      "authorisations": 598,
+      "mode": "NONE"
+    },
+    {
+      "t": 349.3,
+      "calls": 773,
+      "authorisations": 717,
+      "mode": "NONE"
+    },
+    {
+      "t": 350.3,
+      "calls": 848,
+      "authorisations": 792,
+      "mode": "NONE"
+    },
+    {
+      "t": 351.3,
+      "calls": 954,
+      "authorisations": 898,
+      "mode": "NONE"
+    },
+    {
+      "t": 352.3,
+      "calls": 1058,
+      "authorisations": 1002,
+      "mode": "NONE"
+    },
+    {
+      "t": 353.3,
+      "calls": 1165,
+      "authorisations": 1109,
+      "mode": "NONE"
+    },
+    {
+      "t": 354.3,
+      "calls": 1240,
+      "authorisations": 1184,
+      "mode": "NONE"
+    },
+    {
+      "t": 355.3,
+      "calls": 1347,
+      "authorisations": 1291,
+      "mode": "NONE"
+    },
+    {
+      "t": 356.4,
+      "calls": 1472,
+      "authorisations": 1416,
+      "mode": "NONE"
+    },
+    {
+      "t": 357.4,
+      "calls": 1575,
+      "authorisations": 1519,
+      "mode": "NONE"
+    },
+    {
+      "t": 358.4,
+      "calls": 1680,
+      "authorisations": 1624,
+      "mode": "NONE"
+    },
+    {
+      "t": 359.4,
+      "calls": 1780,
+      "authorisations": 1724,
+      "mode": "NONE"
+    },
+    {
+      "t": 360.4,
+      "calls": 1892,
+      "authorisations": 1836,
+      "mode": "NONE"
+    },
+    {
+      "t": 361.4,
+      "calls": 2004,
+      "authorisations": 1948,
+      "mode": "NONE"
+    },
+    {
+      "t": 362.4,
+      "calls": 2099,
+      "authorisations": 2043,
+      "mode": "NONE"
+    },
+    {
+      "t": 363.4,
+      "calls": 2213,
+      "authorisations": 2157,
+      "mode": "NONE"
+    },
+    {
+      "t": 364.4,
+      "calls": 2297,
+      "authorisations": 2241,
+      "mode": "NONE"
+    },
+    {
+      "t": 365.4,
+      "calls": 2395,
+      "authorisations": 2339,
+      "mode": "NONE"
+    },
+    {
+      "t": 366.4,
+      "calls": 2494,
+      "authorisations": 2438,
+      "mode": "NONE"
+    },
+    {
+      "t": 367.4,
+      "calls": 2606,
+      "authorisations": 2550,
+      "mode": "NONE"
+    },
+    {
+      "t": 368.4,
+      "calls": 2707,
+      "authorisations": 2651,
+      "mode": "NONE"
+    },
+    {
+      "t": 369.4,
+      "calls": 2795,
+      "authorisations": 2739,
+      "mode": "NONE"
+    },
+    {
+      "t": 370.4,
+      "calls": 2883,
+      "authorisations": 2827,
+      "mode": "NONE"
+    },
+    {
+      "t": 371.4,
+      "calls": 2948,
+      "authorisations": 2892,
+      "mode": "NONE"
+    },
+    {
+      "t": 372.4,
+      "calls": 3001,
+      "authorisations": 2945,
+      "mode": "NONE"
+    },
+    {
+      "t": 373.4,
+      "calls": 3042,
+      "authorisations": 2986,
+      "mode": "NONE"
+    },
+    {
+      "t": 374.4,
+      "calls": 3080,
+      "authorisations": 3024,
+      "mode": "NONE"
+    },
+    {
+      "t": 375.4,
+      "calls": 3107,
+      "authorisations": 3051,
+      "mode": "NONE"
+    },
+    {
+      "t": 376.4,
+      "calls": 3133,
+      "authorisations": 3077,
+      "mode": "NONE"
+    },
+    {
+      "t": 377.4,
+      "calls": 3147,
+      "authorisations": 3091,
+      "mode": "NONE"
+    },
+    {
+      "t": 378.4,
+      "calls": 3156,
+      "authorisations": 3100,
+      "mode": "NONE"
+    },
+    {
+      "t": 379.4,
+      "calls": 3156,
+      "authorisations": 3100,
+      "mode": "NONE"
+    },
+    {
+      "t": 380.4,
+      "calls": 3156,
+      "authorisations": 3100,
+      "mode": "NONE"
+    }
+  ],
+  "peak": {
+    "AUTHORISED": 100,
+    "PENDING_PROVIDER": 3000
+  },
+  "final": {
+    "AUTHORISED": 3100
+  }
+}

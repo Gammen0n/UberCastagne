@@ -81,6 +81,13 @@
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Contract tests: every response of the integration tests is checked against openapi/payment.yaml. -->
+    <dependency>
+      <groupId>com.atlassian.oai</groupId>
+      <artifactId>swagger-request-validator-core</artifactId>
+      <version>2.44.9</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
