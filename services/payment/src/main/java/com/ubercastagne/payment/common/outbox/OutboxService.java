@@ -2,6 +2,7 @@ package com.ubercastagne.payment.common.outbox;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ubercastagne.payment.common.correlation.Correlation;
 import com.ubercastagne.payment.domain.Payment;
 import java.time.Instant;
 import java.util.UUID;
@@ -30,7 +31,7 @@ public class OutboxService {
     /** The caller holds the payment row lock, which makes the sequence safe to compute. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enqueue(Payment payment, String step, String outcome, String reasonCode, String reason,
-            String correlationId) {
+            Correlation correlation) {
         int sequence = jdbc.sql("""
                 SELECT coalesce(max(sequence), 0) + 1 FROM outbox WHERE order_id = :orderId AND step = :step
                 """)
@@ -42,8 +43,9 @@ public class OutboxService {
                 payment.id(), Instant.now());
 
         jdbc.sql("""
-                INSERT INTO outbox (event_id, order_id, step, sequence, callback_url, payload, correlation_id)
-                VALUES (:eventId, :orderId, :step, :sequence, :callbackUrl, CAST(:payload AS jsonb), :correlationId)
+                INSERT INTO outbox (event_id, order_id, step, sequence, callback_url, payload, correlation_id, traceparent)
+                VALUES (:eventId, :orderId, :step, :sequence, :callbackUrl, CAST(:payload AS jsonb), :correlationId,
+                        :traceparent)
                 """)
                 .param("eventId", eventId)
                 .param("orderId", payment.orderId())
@@ -51,7 +53,8 @@ public class OutboxService {
                 .param("sequence", sequence)
                 .param("callbackUrl", payment.callbackUrl())
                 .param("payload", json(event))
-                .param("correlationId", correlationId)
+                .param("correlationId", correlation.id())
+                .param("traceparent", correlation.traceparent())
                 .update();
     }
 

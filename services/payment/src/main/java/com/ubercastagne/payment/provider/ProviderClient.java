@@ -2,7 +2,9 @@ package com.ubercastagne.payment.provider;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ubercastagne.payment.common.correlation.Correlation;
 import com.ubercastagne.payment.common.correlation.CorrelationFilter;
+import com.ubercastagne.payment.common.correlation.TraceParent;
 import com.ubercastagne.payment.config.PaymentProperties;
 import com.ubercastagne.payment.domain.Payment;
 import com.ubercastagne.payment.domain.Payout;
@@ -12,7 +14,6 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -59,6 +60,11 @@ public class ProviderClient {
         return post(authorisationPath(payment, "cancel"), key, Map.of());
     }
 
+    /** Cancels a given authorisation, for one that is no longer the payment's current one (replaced card). */
+    public ProviderResult cancel(String authorisationId, UUID key) {
+        return post("/v1/authorisations/" + authorisationId + "/cancel", key, Map.of());
+    }
+
     public ProviderResult refund(Payment payment, UUID key) {
         return post(authorisationPath(payment, "refund"), key, Map.of("amount", payment.amountCents()));
     }
@@ -79,12 +85,13 @@ public class ProviderClient {
 
     private ProviderResult post(String path, UUID key, Object body) {
         try {
+            Correlation correlation = Correlation.current();
             RestClient.RequestBodySpec request = client.post().uri(path)
                     .header("Idempotency-Key", key.toString())
+                    .header(TraceParent.HEADER, TraceParent.child(correlation.traceparent()))
                     .contentType(MediaType.APPLICATION_JSON);
-            String correlationId = MDC.get(CorrelationFilter.MDC_KEY);
-            if (correlationId != null) {
-                request = request.header(CorrelationFilter.HEADER, correlationId);
+            if (correlation.id() != null) {
+                request = request.header(CorrelationFilter.HEADER, correlation.id());
             }
             return request.body(body).exchange((req, response) -> {
                 int status = response.getStatusCode().value();

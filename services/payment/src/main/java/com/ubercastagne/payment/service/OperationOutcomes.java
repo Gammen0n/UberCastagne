@@ -11,6 +11,7 @@ import com.ubercastagne.payment.persistence.OperationRepository;
 import com.ubercastagne.payment.persistence.PaymentRepository;
 import com.ubercastagne.payment.provider.ProviderResult;
 import java.time.Duration;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -111,6 +112,16 @@ public class OperationOutcomes {
                 payments.renewed(payment.id(), done.expiresAt());
                 notify(payment, operation, "PREAUTH_RENEWAL", "AUTHORISED", null, null);
             }
+            case REAUTHORISE -> {
+                String replaced = payment.providerAuthorisationId();
+                payments.authorised(payment.id(), done.reference(), done.expiresAt());
+                notify(payment, operation, "PREAUTH_RENEWAL", "AUTHORISED", null, null);
+                // Nothing must stay held on the old card.
+                if (replaced != null && !replaced.equals(done.reference())) {
+                    operations.enqueueVoid(payment.id(), UUID.randomUUID(), replaced, operation.correlation());
+                }
+            }
+            case VOID -> log.info("Replaced authorisation {} cancelled", operation.providerReference());
             case CAPTURE -> {
                 payments.setStatus(payment.id(), PaymentStatus.CAPTURED);
                 notify(payment, operation, "CAPTURE", "CAPTURED", null, null);
@@ -135,6 +146,12 @@ public class OperationOutcomes {
             }
             case RENEW -> notify(payment, operation, "PREAUTH_RENEWAL", "REFUSED", refused.code(),
                     "The card pre-authorisation could not be renewed.");
+            // The payment keeps its current authorisation; the client may try another card.
+            case REAUTHORISE -> notify(payment, operation, "PREAUTH_RENEWAL", "REFUSED", refused.code(),
+                    "The new card was refused.");
+            // Already cancelled or expired at the provider: nothing is held any more.
+            case VOID -> log.info("Replaced authorisation {} no longer held: {}", operation.providerReference(),
+                    refused.code());
             case CAPTURE -> notify(payment, operation, "CAPTURE", "REFUSED", refused.code(),
                     "The payment could not be charged.");
             // Nothing is held any more at the provider (already released or expired).
@@ -170,6 +187,6 @@ public class OperationOutcomes {
     }
 
     private void notify(Payment payment, Operation operation, String step, String outcome, String code, String reason) {
-        outbox.enqueue(payment, step, outcome, code, reason, operation.correlationId());
+        outbox.enqueue(payment, step, outcome, code, reason, operation.correlation());
     }
 }

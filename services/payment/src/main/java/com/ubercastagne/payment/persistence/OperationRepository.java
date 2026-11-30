@@ -1,5 +1,6 @@
 package com.ubercastagne.payment.persistence;
 
+import com.ubercastagne.payment.common.correlation.Correlation;
 import com.ubercastagne.payment.domain.Operation;
 import com.ubercastagne.payment.domain.OperationType;
 import java.sql.ResultSet;
@@ -21,17 +22,45 @@ public class OperationRepository {
         this.jdbc = jdbc;
     }
 
-    public void enqueue(UUID paymentId, OperationType type, UUID providerKey, UUID payoutId, String correlationId) {
+    public void enqueue(UUID paymentId, OperationType type, UUID providerKey, UUID payoutId, Correlation correlation) {
         jdbc.sql("""
-                INSERT INTO provider_operations (payment_id, type, provider_key, payout_id, correlation_id)
-                VALUES (:paymentId, CAST(:type AS operation_type), :key, :payoutId, :correlationId)
+                INSERT INTO provider_operations (payment_id, type, provider_key, payout_id, correlation_id, traceparent)
+                VALUES (:paymentId, CAST(:type AS operation_type), :key, :payoutId, :correlationId, :traceparent)
                 """)
                 .param("paymentId", paymentId)
                 .param("type", type.name())
                 .param("key", providerKey)
                 .param("payoutId", payoutId)
-                .param("correlationId", correlationId)
+                .param("correlationId", correlation.id())
+                .param("traceparent", correlation.traceparent())
                 .update();
+    }
+
+    /** Cancels an authorisation that a new card replaced. It is no longer the payment's current one. */
+    public void enqueueVoid(UUID paymentId, UUID providerKey, String authorisationId, Correlation correlation) {
+        jdbc.sql("""
+                INSERT INTO provider_operations (payment_id, type, provider_key, provider_reference, correlation_id,
+                                                 traceparent)
+                VALUES (:paymentId, 'VOID', :key, :reference, :correlationId, :traceparent)
+                """)
+                .param("paymentId", paymentId)
+                .param("key", providerKey)
+                .param("reference", authorisationId)
+                .param("correlationId", correlation.id())
+                .param("traceparent", correlation.traceparent())
+                .update();
+    }
+
+    /** True when the last renewal attempt, on the current card or on a new one, was refused. */
+    public boolean lastRenewalRefused(UUID paymentId) {
+        return jdbc.sql("""
+                SELECT status::text FROM provider_operations
+                WHERE payment_id = :id AND type IN ('RENEW', 'REAUTHORISE')
+                ORDER BY id DESC
+                LIMIT 1
+                """)
+                .param("id", paymentId).query(String.class).optional()
+                .map("FAILED"::equals).orElse(false);
     }
 
     /** Safe when several schedulers race: the partial unique index keeps a single active renewal. */
@@ -137,7 +166,8 @@ public class OperationRepository {
                 rs.getString("status"),
                 rs.getObject("provider_key", UUID.class),
                 rs.getObject("payout_id", UUID.class),
+                rs.getString("provider_reference"),
                 rs.getInt("attempts"),
-                rs.getString("correlation_id"));
+                new Correlation(rs.getString("correlation_id"), rs.getString("traceparent")));
     }
 }

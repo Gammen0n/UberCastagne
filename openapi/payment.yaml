@@ -197,6 +197,68 @@ paths:
         '422':
           $ref: '#/components/responses/KeyReused'
 
+  /internal/payments/{id}/payouts/retry:
+    post:
+      operationId: retryPayouts
+      summary: Send the refused payouts again
+      description: |
+        Requires status CAPTURED and at least one payout refused by the provider. Each refused payout is sent again
+        under a new provider key (a refusal had no effect). The result arrives on the PAYOUT step, as for the first try.
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/WrongState'
+        '422':
+          $ref: '#/components/responses/KeyReused'
+
+  /internal/payments/{id}/payment-method:
+    post:
+      operationId: replacePaymentMethod
+      summary: Pre-authorise a new card after a refused renewal
+      description: |
+        Accepted only when the payment is AUTHORISED and its last renewal was refused (SAD section 2.4: the client has
+        24 h to update the card; Order enforces that deadline). The new card is pre-authorised; the result arrives on
+        the PREAUTH_RENEWAL step (AUTHORISED or REFUSED). On success the replaced authorisation is cancelled at the
+        provider. After a refusal another card may be tried.
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentMethod'
+            example:
+              paymentToken: tok_4f9a2c
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/WrongState'
+        '422':
+          $ref: '#/components/responses/KeyReused'
+
   /webhooks/provider:
     post:
       operationId: receiveProviderWebhook
@@ -373,6 +435,16 @@ components:
         attempts:
           type: integer
           description: Failed attempts to reach the provider.
+
+    PaymentMethod:
+      type: object
+      required: [paymentToken]
+      properties:
+        paymentToken:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Provider token of the new card. Card data never reaches the platform (SEC-6).
 
     Share:
       type: object

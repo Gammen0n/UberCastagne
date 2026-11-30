@@ -1,6 +1,10 @@
 spring:
   application:
     name: payment
+  config:
+    # Each file of /run/secrets (Docker secrets) becomes a property named after the file, e.g. PAYMENT_DB_PASSWORD.
+    # Without the folder (tests, local run), the environment variables of the same name are used.
+    import: optional:configtree:/run/secrets/
   datasource:
     url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/payment
     username: payment_svc
@@ -27,6 +31,9 @@ logging:
       console: ecs
 
 management:
+  # Santé et métriques sur un port à part : l'API (8080) n'expose aucun endpoint actuator.
+  server:
+    port: 8081
   endpoints:
     web:
       exposure:

@@ -14,6 +14,7 @@ WORKDIR /app
 COPY --from=build /build/target/payment.jar ./payment.jar
 
 USER app
-EXPOSE 8080
+# 8080 : API · 8081 : actuator (santé, métriques Prometheus)
+EXPOSE 8080 8081
 # networkaddress.cache.ttl: Docker DNS changes when replicas come and go (SAD section 4).
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-Dsun.net.inetaddr.ttl=5", "-jar", "payment.jar"]

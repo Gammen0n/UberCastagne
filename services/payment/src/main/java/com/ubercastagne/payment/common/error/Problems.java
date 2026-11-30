@@ -1,6 +1,6 @@
 package com.ubercastagne.payment.common.error;
 
-import com.ubercastagne.payment.common.correlation.CorrelationFilter;
+import com.ubercastagne.payment.common.correlation.Correlation;
 import java.net.URI;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
@@ -19,7 +19,7 @@ public final class Problems {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create(TYPE_BASE + slug));
         problem.setTitle(title);
-        problem.setProperty("correlationId", MDC.get(CorrelationFilter.MDC_KEY));
+        problem.setProperty("correlationId", MDC.get(Correlation.MDC_ID));
         return problem;
     }
 

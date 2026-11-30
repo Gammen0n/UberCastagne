@@ -3,7 +3,7 @@ package com.ubercastagne.payment.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ubercastagne.payment.api.dto.Dtos;
-import com.ubercastagne.payment.common.correlation.CorrelationFilter;
+import com.ubercastagne.payment.common.correlation.Correlation;
 import com.ubercastagne.payment.common.error.ApiException;
 import com.ubercastagne.payment.common.error.Problems;
 import com.ubercastagne.payment.common.idempotency.IdempotencyService;
@@ -21,7 +21,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,7 +72,7 @@ public class PaymentService {
                         "This order already has a payment.");
             }
             // The caller's key is reused with the provider: a retry cannot create a second pre-authorisation.
-            operations.enqueue(id, OperationType.PREAUTH, key, null, correlationId());
+            operations.enqueue(id, OperationType.PREAUTH, key, null, correlation());
             return accepted(id);
         });
     }
@@ -88,7 +87,7 @@ public class PaymentService {
             if (operations.hasActive(id, CAPTURE_OR_RELEASE)) {
                 throw Problems.wrongState("A capture or a release is already in progress for this payment.");
             }
-            operations.enqueue(id, OperationType.CAPTURE, key, null, correlationId());
+            operations.enqueue(id, OperationType.CAPTURE, key, null, correlation());
             return accepted(id);
         });
     }
@@ -108,17 +107,17 @@ public class PaymentService {
                 case RELEASED -> {
                     // Already done: the earlier callback remains the result.
                 }
-                case REFUSED -> outbox.enqueue(payment, "RELEASE", "RELEASED", null, null, correlationId());
+                case REFUSED -> outbox.enqueue(payment, "RELEASE", "RELEASED", null, null, correlation());
                 case REQUESTED, PENDING_PROVIDER -> {
                     if (operations.cancelUnsentPreauth(id)) {
                         payments.setStatus(id, PaymentStatus.RELEASED);
-                        outbox.enqueue(payment, "RELEASE", "RELEASED", null, null, correlationId());
+                        outbox.enqueue(payment, "RELEASE", "RELEASED", null, null, correlation());
                     } else {
                         // The provider may have authorised: the release runs after the pre-authorisation resolves.
-                        operations.enqueue(id, OperationType.RELEASE, key, null, correlationId());
+                        operations.enqueue(id, OperationType.RELEASE, key, null, correlation());
                     }
                 }
-                case AUTHORISED -> operations.enqueue(id, OperationType.RELEASE, key, null, correlationId());
+                case AUTHORISED -> operations.enqueue(id, OperationType.RELEASE, key, null, correlation());
                 default -> throw Problems.wrongState(
                         "This payment was already captured: use a refund (status: " + payment.status() + ").");
             }
@@ -139,7 +138,7 @@ public class PaymentService {
             if (payments.hasPayouts(id)) {
                 throw Problems.wrongState("Payouts were already started for this payment.");
             }
-            operations.enqueue(id, OperationType.REFUND, key, null, correlationId());
+            operations.enqueue(id, OperationType.REFUND, key, null, correlation());
             return accepted(id);
         });
     }
@@ -163,8 +162,47 @@ public class PaymentService {
                 payments.insertPayout(payoutId, id, share.beneficiaryType(), share.beneficiaryId(), amount, payoutKey,
                         amount == 0);
                 if (amount > 0) {
-                    operations.enqueue(id, OperationType.PAYOUT, payoutKey, payoutId, correlationId());
+                    operations.enqueue(id, OperationType.PAYOUT, payoutKey, payoutId, correlation());
                 }
+            }
+            return accepted(id);
+        });
+    }
+
+    /**
+     * New card after a refused renewal (SAD section 2.4: the client has 24 h, Order enforces the deadline). The new
+     * card is pre-authorised; on success the authorisation it replaces is cancelled.
+     */
+    @Transactional
+    public StoredResponse replacePaymentMethod(UUID key, UUID id, Dtos.PaymentMethod request) {
+        return idempotency.execute(key, "payment-method:" + id, json(request), () -> {
+            Payment payment = lock(id);
+            if (payment.status() != PaymentStatus.AUTHORISED || !operations.lastRenewalRefused(id)) {
+                throw Problems.wrongState("A new card is only accepted after a refused renewal (status: "
+                        + payment.status() + ").");
+            }
+            payments.replacePaymentToken(id, request.paymentToken());
+            // The caller's key is reused with the provider, as for the first pre-authorisation.
+            operations.enqueue(id, OperationType.REAUTHORISE, key, null, correlation());
+            return accepted(id);
+        });
+    }
+
+    /** Sends the refused payouts again. Each one gets a new key: a refusal had no effect at the provider. */
+    @Transactional
+    public StoredResponse retryPayouts(UUID key, UUID id) {
+        return idempotency.execute(key, "payouts-retry", id.toString(), () -> {
+            Payment payment = lock(id);
+            List<UUID> failed = payments.failedPayouts(id);
+            if (payment.status() != PaymentStatus.CAPTURED || failed.isEmpty()
+                    || operations.hasActive(id, List.of(OperationType.PAYOUT))) {
+                throw Problems.wrongState("There is no refused payout to send again (status: " + payment.status()
+                        + ").");
+            }
+            for (UUID payoutId : failed) {
+                UUID payoutKey = UUID.randomUUID();
+                payments.retryPayout(payoutId, payoutKey);
+                operations.enqueue(id, OperationType.PAYOUT, payoutKey, payoutId, correlation());
             }
             return accepted(id);
         });
@@ -230,7 +268,7 @@ public class PaymentService {
         }
     }
 
-    private static String correlationId() {
-        return MDC.get(CorrelationFilter.MDC_KEY);
+    private static Correlation correlation() {
+        return Correlation.current();
     }
 }

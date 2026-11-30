@@ -1,7 +1,6 @@
 package com.ubercastagne.payment.job;
 
 import com.ubercastagne.payment.common.Backoff;
-import com.ubercastagne.payment.common.correlation.CorrelationFilter;
 import com.ubercastagne.payment.config.PaymentProperties;
 import com.ubercastagne.payment.domain.Operation;
 import com.ubercastagne.payment.domain.OperationType;
@@ -74,7 +73,8 @@ public class OperationWorker {
 
     private void run(Operation operation) {
         Payment payment = payments.find(operation.paymentId()).orElseThrow();
-        MDC.put(CorrelationFilter.MDC_KEY, operation.correlationId());
+        // A scheduled renewal has no request behind it: it gets identifiers of its own.
+        operation.correlation().orNew().applyToLogs();
         MDC.put("orderId", payment.orderId().toString());
         try {
             outcomes.apply(operation, call(operation, payment));
@@ -98,7 +98,9 @@ public class OperationWorker {
             return new ProviderResult.Done(null, null);
         }
         Supplier<ProviderResult> call = () -> switch (operation.type()) {
-            case PREAUTH -> provider.authorise(payment, operation.providerKey());
+            // The payment holds the new card's token: REAUTHORISE is a pre-authorisation on it.
+            case PREAUTH, REAUTHORISE -> provider.authorise(payment, operation.providerKey());
+            case VOID -> provider.cancel(operation.providerReference(), operation.providerKey());
             case RENEW -> provider.renew(payment, operation.providerKey());
             case CAPTURE -> provider.capture(payment, operation.providerKey());
             case RELEASE -> provider.release(payment, operation.providerKey());

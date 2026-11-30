@@ -1,12 +1,29 @@
 // Simulated external payment provider, with injectable faults (SAD section 2.2). Not a business service.
 // Also records the callbacks it receives on /internal/orders/{id}/events, standing in for Order until it exists.
 import { createHmac, randomUUID } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+
+// Docker secret file first (/run/secrets/<NAME>), then the environment variable.
+function secret(name) {
+  const file = `/run/secrets/${name}`
+  return existsSync(file) ? readFileSync(file, 'utf8').trim() : (process.env[name] ?? '')
+}
 
 const PORT = Number(process.env.PORT ?? 8090)
 const WEBHOOK_URL = process.env.PAYMENT_WEBHOOK_URL ?? 'http://payment:8080/webhooks/provider'
-const WEBHOOK_SECRET = process.env.PROVIDER_WEBHOOK_SECRET ?? ''
+const WEBHOOK_SECRET = secret('PROVIDER_WEBHOOK_SECRET')
 const AUTHORISATION_TTL_SECONDS = Number(process.env.AUTHORISATION_TTL_SECONDS ?? 7 * 24 * 3600)
+
+// Fault modes of the guide (section 7.1), plus ASYNC: 202 then a signed webhook.
+const MODES = {
+  NONE: 'normal',
+  ERROR_503: 'down',
+  TIMEOUT: 'hang',
+  TIMEOUT_AFTER_SUCCESS: 'ack-then-hang',
+  REFUSE: 'refuse',
+  ASYNC: 'async',
+}
 
 const DEFAULT_CONTROL = {
   // normal | down (503) | hang (no answer) | ack-then-hang (effect applied, answer lost) | refuse (402) | async (202 + webhook)
@@ -19,6 +36,8 @@ const DEFAULT_CONTROL = {
 }
 
 let control = { ...DEFAULT_CONTROL }
+let faultEndsAt = null
+let faultTimer = null
 let responses = new Map() // Idempotency-Key -> { status, body }
 let authorisations = new Map()
 let transfers = []
@@ -27,6 +46,7 @@ let seenCallbacks = new Set()
 let stats = { requests: 0, effects: { authorise: 0, renew: 0, capture: 0, cancel: 0, refund: 0, transfer: 0 } }
 
 function reset() {
+  clearFault()
   control = { ...DEFAULT_CONTROL }
   responses = new Map()
   authorisations = new Map()
@@ -155,22 +175,64 @@ function handleCallback(request, response, body) {
     receivedAt: new Date().toISOString(),
     correlationId: request.headers['x-correlation-id'],
     authenticated: Boolean(request.headers.authorization),
+    traceparent: request.headers.traceparent,
     event: body,
   })
   return send(response, 204)
 }
 
+function clearFault() {
+  if (faultTimer) clearTimeout(faultTimer)
+  faultTimer = null
+  faultEndsAt = null
+}
+
+function faults() {
+  const mode = Object.keys(MODES).find((name) => MODES[name] === control.mode)
+  return { ...control, mode, endsAt: faultEndsAt }
+}
+
+// Body: {"mode", "latencyMs", "durationSec", "failNext", "dropCallbacksPercent"}. With durationSec, the provider
+// goes back to normal by itself, as at the end of a real outage.
+function setFaults(body) {
+  const { mode, durationSec, ...rest } = body
+  if (mode !== undefined && !(mode in MODES)) {
+    return { status: 400, body: { code: 'UNKNOWN_MODE', message: `mode must be one of ${Object.keys(MODES).join(', ')}.` } }
+  }
+  clearFault()
+  control = { ...control, ...rest, ...(mode !== undefined && { mode: MODES[mode] }) }
+  if (durationSec > 0) {
+    faultEndsAt = new Date(Date.now() + durationSec * 1000).toISOString()
+    faultTimer = setTimeout(() => {
+      clearFault()
+      control = { ...control, mode: 'normal', latencyMs: 0, failNext: 0 }
+      console.log('fault ended, provider back to normal')
+    }, durationSec * 1000)
+  }
+  return { status: 200, body: faults() }
+}
+
 function handleControl(request, response, path, body) {
-  if (request.method === 'POST' && path === '/__control') {
-    control = { ...control, ...body }
-    return send(response, 200, control)
+  if (request.method === 'POST' && path === '/control/faults') {
+    const result = setFaults(body)
+    return send(response, result.status, result.body)
   }
-  if (request.method === 'POST' && path === '/__control/reset') {
+  if (request.method === 'GET' && path === '/control/faults') return send(response, 200, faults())
+  // Proof for E3 and E8: calls received and authorisations really created.
+  if (request.method === 'GET' && path === '/control/stats') {
+    return send(response, 200, {
+      calls: stats.requests,
+      authorisationsCreated: stats.effects.authorise,
+      effects: stats.effects,
+      callbacksReceived: callbacks.length,
+    })
+  }
+  if (request.method === 'POST' && path === '/control/reset') {
     reset()
-    return send(response, 200, control)
+    return send(response, 200, faults())
   }
-  if (request.method === 'GET' && path === '/__control') {
-    return send(response, 200, { control, stats, authorisations: [...authorisations.values()], transfers, callbacks })
+  if (request.method === 'GET' && path === '/control') {
+    return send(response, 200, { faults: faults(), stats, authorisations: [...authorisations.values()], transfers, callbacks })
   }
   return send(response, 404, { code: 'NOT_FOUND', message: 'Unknown control endpoint.' })
 }
@@ -186,7 +248,7 @@ const server = createServer(async (request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname
     if (path === '/health') return send(response, 200, { status: 'ok' })
     const body = await readJson(request)
-    if (path.startsWith('/__control')) return handleControl(request, response, path, body)
+    if (path === '/control' || path.startsWith('/control/')) return handleControl(request, response, path, body)
     if (/^\/internal\/orders\/[^/]+\/events$/.test(path)) return handleCallback(request, response, body)
     return await handleProvider(request, response, path, body)
   } catch (error) {

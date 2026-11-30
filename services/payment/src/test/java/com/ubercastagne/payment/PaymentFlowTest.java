@@ -29,22 +29,23 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
-/** The whole service against the real schema of src/main/resources/db/migration, with provider and Order on real sockets. */
+/** The whole service against the real schema (applied by Flyway at startup), with provider and Order on real sockets. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// Spring Boot turns metrics export off in tests; the Prometheus endpoint is part of what is tested here.
+@AutoConfigureObservability
 class PaymentFlowTest {
 
     private static final String JWT_SECRET = "test-service-jwt-secret-at-least-32-characters";
@@ -77,6 +78,7 @@ class PaymentFlowTest {
         registry.add("payment.callback.poll-interval", () -> "PT0.05S");
         registry.add("payment.worker.poll-interval", () -> "PT0.05S");
         registry.add("payment.worker.max-backoff", () -> "1s");
+        registry.add("payment.worker.renewal-scan-interval", () -> "PT0.2S");
         registry.add("resilience4j.circuitbreaker.instances.provider.sliding-window-size", () -> 4);
         registry.add("resilience4j.circuitbreaker.instances.provider.minimum-number-of-calls", () -> 4);
         registry.add("resilience4j.circuitbreaker.instances.provider.wait-duration-in-open-state", () -> "1s");
@@ -90,19 +92,10 @@ class PaymentFlowTest {
     private CircuitBreakerRegistry breakers;
     @LocalServerPort
     private int port;
+    @LocalManagementPort
+    private int managementPort;
 
     private final HttpClient http = HttpClient.newHttpClient();
-
-    @Autowired
-    void createSchema(DataSource dataSource) {
-        if (SCHEMA_READY[0]) {
-            return;
-        }
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__init.sql")).execute(dataSource);
-        SCHEMA_READY[0] = true;
-    }
-
-    private static final boolean[] SCHEMA_READY = {false};
 
     @BeforeEach
     void reset() {
@@ -383,6 +376,112 @@ class PaymentFlowTest {
                 count("outbox WHERE order_id = '" + orderId + "' AND status = 'DEAD'") == 1);
     }
 
+    // --- new card after a refused renewal, payouts sent again --------------------------------------------------
+
+    @Test
+    void aNewCardReplacesAnAuthorisationWhoseRenewalWasRefused() throws Exception {
+        // The first authorisation expires within the renewal margin, and its renewal is refused.
+        FAKE.authorisationExpiresAt.set(Instant.now().plus(Duration.ofHours(1)).toString());
+        FAKE.refuseRenewals.set(true);
+        UUID orderId = UUID.randomUUID();
+        UUID firstKey = UUID.randomUUID();
+        String id = create(orderId, 10000, "tok_ok", firstKey).json.get("id").asText();
+
+        JsonNode refused = awaitCallback(orderId, "PREAUTH_RENEWAL", "REFUSED");
+        assertThat(refused.get("reasonCode").asText()).isEqualTo("RENEWAL_REFUSED");
+        assertThat(get(id).json.get("status").asText()).isEqualTo("AUTHORISED");
+
+        FAKE.authorisationExpiresAt.set("2099-01-01T00:00:00Z");
+        UUID newCardKey = UUID.randomUUID();
+        Response replaced = request("POST", "/internal/payments/" + id + "/payment-method",
+                "{\"paymentToken\":\"tok_new_card\"}", newCardKey, serviceToken());
+        assertThat(replaced.status).isEqualTo(202);
+
+        JsonNode renewed = awaitCallback(orderId, "PREAUTH_RENEWAL", "AUTHORISED");
+        assertThat(renewed.get("sequence").asInt()).isGreaterThan(refused.get("sequence").asInt());
+        // Nothing stays held on the old card, and the payment now relies on the new authorisation.
+        await().atMost(TIMEOUT).until(() -> FAKE.cancelledAuthorisations.contains("auth_" + firstKey));
+        assertThat(count("payments WHERE id = '" + id + "' AND provider_authorisation_id = 'auth_" + newCardKey
+                + "' AND provider_payment_token = 'tok_new_card'")).isEqualTo(1);
+
+        assertThat(post(id, "capture", null, UUID.randomUUID()).status).isEqualTo(202);
+        awaitStatus(id, "CAPTURED");
+    }
+
+    @Test
+    void aNewCardIsOnlyAcceptedAfterARefusedRenewal() throws Exception {
+        String id = authorised(UUID.randomUUID());
+
+        Response response = request("POST", "/internal/payments/" + id + "/payment-method",
+                "{\"paymentToken\":\"tok_new_card\"}", UUID.randomUUID(), serviceToken());
+
+        assertThat(response.status).isEqualTo(409);
+        assertThat(FAKE.authorisationEffects).hasValue(1);
+    }
+
+    @Test
+    void refusedPayoutsCanBeSentAgain() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        String id = captured(orderId, 10000);
+        assertThat(post(id, "payouts/retry", null, UUID.randomUUID()).status).isEqualTo(409);
+
+        FAKE.refuseTransfers.set(true);
+        String shares = """
+                {"shares":[
+                  {"beneficiaryType":"FIGHTER","beneficiaryId":"%s","amount":{"amount":7000,"currency":"EUR"}},
+                  {"beneficiaryType":"PLATFORM","amount":{"amount":3000,"currency":"EUR"}}]}
+                """.formatted(UUID.randomUUID());
+        assertThat(post(id, "payouts", shares, UUID.randomUUID()).status).isEqualTo(202);
+        awaitCallback(orderId, "PAYOUT", "FAILED");
+        assertThat(get(id).json.get("status").asText()).isEqualTo("CAPTURED");
+
+        FAKE.refuseTransfers.set(false);
+        assertThat(post(id, "payouts/retry", null, UUID.randomUUID()).status).isEqualTo(202);
+        awaitStatus(id, "PAID_OUT");
+        awaitCallback(orderId, "PAYOUT", "PAID_OUT");
+        assertThat(FAKE.transfers).hasValue(2);
+        assertThat(count("payouts WHERE payment_id = '" + id + "' AND status = 'PAID'")).isEqualTo(2);
+
+        // Nothing left to send again.
+        assertThat(post(id, "payouts/retry", null, UUID.randomUUID()).status).isEqualTo(409);
+    }
+
+    // --- trace context ----------------------------------------------------------------------------------------
+
+    private static final String TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
+    private static final String CALLER_SPAN = "00f067aa0ba902b7";
+    private static final String TRACEPARENT = "00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}";
+
+    @Test
+    void theCallersTraceFollowsTheProviderCallAndTheCallback() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        createWithTraceparent(orderId, "00-" + TRACE_ID + "-" + CALLER_SPAN + "-01");
+        awaitCallback(orderId, "PREAUTH", "AUTHORISED");
+
+        // Same trace on every hop, each outgoing call with a span of its own.
+        assertThat(FAKE.providerTraceparents).anySatisfy(header ->
+                assertThat(header).matches("00-" + TRACE_ID + "-[0-9a-f]{16}-01").doesNotContain(CALLER_SPAN));
+        assertThat(FAKE.callbackTraceparents.get(orderId.toString()))
+                .matches("00-" + TRACE_ID + "-[0-9a-f]{16}-01").doesNotContain(CALLER_SPAN);
+    }
+
+    @Test
+    void aMissingOrInvalidTraceparentStartsANewTrace() throws Exception {
+        UUID withoutHeader = UUID.randomUUID();
+        create(withoutHeader, 1000, "tok_ok", UUID.randomUUID());
+        UUID invalidHeader = UUID.randomUUID();
+        createWithTraceparent(invalidHeader, "00-" + "0".repeat(32) + "-" + CALLER_SPAN + "-01");
+
+        awaitCallback(withoutHeader, "PREAUTH", "AUTHORISED");
+        awaitCallback(invalidHeader, "PREAUTH", "AUTHORISED");
+
+        String started = FAKE.callbackTraceparents.get(withoutHeader.toString());
+        String replaced = FAKE.callbackTraceparents.get(invalidHeader.toString());
+        assertThat(started).matches(TRACEPARENT);
+        assertThat(replaced).matches(TRACEPARENT).doesNotContain("0".repeat(32));
+        assertThat(started.substring(3, 35)).isNotEqualTo(replaced.substring(3, 35));
+    }
+
     // --- access control ---------------------------------------------------------------------------------------
 
     @Test
@@ -401,10 +500,23 @@ class PaymentFlowTest {
     }
 
     @Test
-    void healthIsPublicButOtherActuatorEndpointsAreNot() throws Exception {
-        assertThat(request("GET", "/actuator/health/readiness", null, null, null).status).isEqualTo(200);
-        assertThat(request("GET", "/actuator/health/liveness", null, null, null).status).isEqualTo(200);
-        assertThat(request("GET", "/actuator/env", null, null, null).status).isEqualTo(401);
+    void healthAndMetricsAreOnTheManagementPortOnly() throws Exception {
+        assertThat(managementPort).isNotEqualTo(port);
+        assertThat(statusOf(managementPort, "/actuator/health/readiness")).isEqualTo(200);
+        assertThat(statusOf(managementPort, "/actuator/health/liveness")).isEqualTo(200);
+        assertThat(statusOf(managementPort, "/actuator/prometheus")).isEqualTo(200);
+        assertThat(statusOf(managementPort, "/actuator/env")).isEqualTo(401);
+
+        // Names used by the Grafana dashboards and alert rules (guide, section 10).
+        assertThat(bodyOf(managementPort, "/actuator/prometheus")).contains(
+                "outbox_pending{service=\"payment\"}",
+                "callback_dead_total{service=\"payment\"}",
+                "resilience4j_circuitbreaker_state{name=\"provider\",service=\"payment\",state=\"open\"}",
+                "resilience4j_bulkhead_available_concurrent_calls{name=\"provider\"");
+
+        // The API port serves no actuator endpoint at all.
+        assertThat(statusOf(port, "/actuator/health/readiness")).isEqualTo(404);
+        assertThat(statusOf(port, "/actuator/prometheus")).isEqualTo(404);
     }
 
     @Test
@@ -456,6 +568,17 @@ class PaymentFlowTest {
                 serviceToken());
     }
 
+    private Response createWithTraceparent(UUID orderId, String traceparent) throws Exception {
+        String body = createBody(orderId, 1000, "tok_ok", callbackUrl(orderId));
+        return send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/internal/payments"))
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .header("Content-Type", "application/json")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .header("Authorization", "Bearer " + serviceToken())
+                .header("traceparent", traceparent)
+                .build());
+    }
+
     private static String callbackUrl(UUID orderId) {
         return FAKE.url() + "/internal/orders/" + orderId + "/events";
     }
@@ -495,6 +618,17 @@ class PaymentFlowTest {
                 .header("Content-Type", "application/json")
                 .header("X-Provider-Signature", signature)
                 .build());
+    }
+
+    /** Status of an unauthenticated GET; the body is ignored (Prometheus answers in plain text). */
+    private int statusOf(int targetPort, String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + targetPort + path)).GET().build();
+        return http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    private String bodyOf(int targetPort, String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + targetPort + path)).GET().build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString()).body();
     }
 
     private Response send(HttpRequest request) throws Exception {

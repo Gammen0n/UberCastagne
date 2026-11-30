@@ -2,6 +2,7 @@ package com.ubercastagne.payment.common.outbox;
 
 import com.ubercastagne.payment.common.Backoff;
 import com.ubercastagne.payment.common.correlation.CorrelationFilter;
+import com.ubercastagne.payment.common.correlation.TraceParent;
 import com.ubercastagne.payment.config.PaymentProperties;
 import com.ubercastagne.payment.config.ServiceTokens;
 import io.micrometer.core.instrument.Counter;
@@ -31,7 +32,8 @@ public class OutboxDispatcher {
     private static final Logger log = LoggerFactory.getLogger(OutboxDispatcher.class);
     private static final long CLAIM_LEASE_SECONDS = 30;
 
-    private record Pending(long id, String url, String payload, int attempts, String correlationId) {
+    private record Pending(long id, String url, String payload, int attempts, String correlationId,
+            String traceparent) {
     }
 
     private final JdbcClient jdbc;
@@ -47,7 +49,8 @@ public class OutboxDispatcher {
         this.tokens = tokens;
         this.properties = properties;
         this.deadCallbacks = registry.counter("callback.dead");
-        Gauge.builder("outbox.backlog", this::backlog).register(registry);
+        // Exposed as outbox_pending (guide, section 10.1): callbacks not yet acknowledged by Order.
+        Gauge.builder("outbox.pending", this::pending).register(registry);
 
         Duration timeout = properties.callback().timeout();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
@@ -80,12 +83,12 @@ public class OutboxDispatcher {
                   ORDER BY id
                   LIMIT :limit
                   FOR UPDATE SKIP LOCKED)
-                RETURNING o.id, o.callback_url, o.payload::text AS payload, o.attempts, o.correlation_id
+                RETURNING o.id, o.callback_url, o.payload::text AS payload, o.attempts, o.correlation_id, o.traceparent
                 """)
                 .param("lease", CLAIM_LEASE_SECONDS)
                 .param("limit", properties.callback().batchSize())
                 .query((rs, row) -> new Pending(rs.getLong("id"), rs.getString("callback_url"), rs.getString("payload"),
-                        rs.getInt("attempts"), rs.getString("correlation_id")))
+                        rs.getInt("attempts"), rs.getString("correlation_id"), rs.getString("traceparent")))
                 .list();
     }
 
@@ -107,6 +110,7 @@ public class OutboxDispatcher {
         try {
             RestClient.RequestBodySpec request = client.post().uri(pending.url())
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.current())
+                    .header(TraceParent.HEADER, TraceParent.child(pending.traceparent()))
                     .contentType(MediaType.APPLICATION_JSON);
             if (pending.correlationId() != null) {
                 request = request.header(CorrelationFilter.HEADER, pending.correlationId());
@@ -119,7 +123,7 @@ public class OutboxDispatcher {
         }
     }
 
-    private double backlog() {
+    private double pending() {
         return jdbc.sql("SELECT count(*) FROM outbox WHERE status = 'PENDING'").query(Long.class).single();
     }
 

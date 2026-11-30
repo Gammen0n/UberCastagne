@@ -96,7 +96,15 @@ public class PaymentRepository {
                 .param("id", id).update();
     }
 
-    /** Authorisations that would expire before capture and for which no renewal has failed. */
+    public void replacePaymentToken(UUID id, String paymentToken) {
+        jdbc.sql("UPDATE payments SET provider_payment_token = :token, updated_at = now() WHERE id = :id")
+                .param("id", id).param("token", paymentToken).update();
+    }
+
+    /**
+     * Authorisations that would expire before capture. A refused renewal is not retried on the same card: it waits
+     * for a new card, after which renewals resume.
+     */
     public List<UUID> dueForRenewal(Instant expiringBefore) {
         return jdbc.sql("""
                 SELECT p.id FROM payments p
@@ -105,9 +113,13 @@ public class PaymentRepository {
                   AND (p.capture_at IS NULL OR p.capture_at >= p.authorisation_expires_at)
                   AND NOT EXISTS (
                     SELECT 1 FROM provider_operations o
-                    WHERE o.payment_id = p.id
-                      AND ((o.status = 'PENDING' AND o.type IN ('RENEW', 'CAPTURE', 'RELEASE'))
-                        OR (o.status = 'FAILED' AND o.type = 'RENEW')))
+                    WHERE o.payment_id = p.id AND o.status = 'PENDING'
+                      AND o.type IN ('RENEW', 'REAUTHORISE', 'CAPTURE', 'RELEASE'))
+                  AND coalesce((
+                    SELECT o.status::text FROM provider_operations o
+                    WHERE o.payment_id = p.id AND o.type IN ('RENEW', 'REAUTHORISE')
+                    ORDER BY o.id DESC
+                    LIMIT 1), '') <> 'FAILED'
                 """)
                 .param("expiringBefore", timestamp(expiringBefore))
                 .query(UUID.class).list();
@@ -157,6 +169,17 @@ public class PaymentRepository {
 
     public void payoutFailed(UUID id) {
         jdbc.sql("UPDATE payouts SET status = 'FAILED' WHERE id = :id").param("id", id).update();
+    }
+
+    public List<UUID> failedPayouts(UUID paymentId) {
+        return jdbc.sql("SELECT id FROM payouts WHERE payment_id = :id AND status = 'FAILED' ORDER BY created_at, id")
+                .param("id", paymentId).query(UUID.class).list();
+    }
+
+    /** A refused transfer had no effect: it starts again under a new key, the old one would replay the refusal. */
+    public void retryPayout(UUID id, UUID idempotencyKey) {
+        jdbc.sql("UPDATE payouts SET status = 'PENDING', idempotency_key = :key WHERE id = :id AND status = 'FAILED'")
+                .param("id", id).param("key", idempotencyKey).update();
     }
 
     public long payoutsWithStatus(UUID paymentId, String status) {

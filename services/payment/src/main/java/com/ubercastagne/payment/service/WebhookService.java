@@ -77,7 +77,8 @@ public class WebhookService {
             return;
         }
         operations.findByProviderKey(event.idempotencyKey())
-                .filter(operation -> operation.type() == OperationType.PREAUTH)
+                .filter(operation -> operation.type() == OperationType.PREAUTH
+                        || operation.type() == OperationType.REAUTHORISE)
                 .ifPresentOrElse(
                         operation -> outcomes.apply(operation, result),
                         () -> log.warn("Provider event {} matches no pre-authorisation", event.id()));

@@ -61,6 +61,17 @@ public class PaymentController {
         return respond(payments.payouts(key, id, request));
     }
 
+    @PostMapping("/{id}/payouts/retry")
+    ResponseEntity<String> retryPayouts(@PathVariable UUID id, @RequestHeader(IDEMPOTENCY_KEY) UUID key) {
+        return respond(payments.retryPayouts(key, id));
+    }
+
+    @PostMapping("/{id}/payment-method")
+    ResponseEntity<String> replacePaymentMethod(@PathVariable UUID id, @RequestHeader(IDEMPOTENCY_KEY) UUID key,
+            @Valid @RequestBody Dtos.PaymentMethod request) {
+        return respond(payments.replacePaymentMethod(key, id, request));
+    }
+
     private static ResponseEntity<String> respond(StoredResponse stored) {
         HttpHeaders headers = new HttpHeaders();
         headers.setLocation(URI.create("/internal/payments/" + stored.paymentId()));

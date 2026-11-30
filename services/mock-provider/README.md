@@ -34,25 +34,35 @@ L'en-tête `X-Provider-Signature: t=<epoch>,v1=<hex>` porte le HMAC-SHA256 de `<
 
 ## Injection de pannes
 
+API de contrôle du guide d'implémentation (section 7.1). Depuis la machine hôte, le mock répond sur `127.0.0.1:8090` (`MOCK_PROVIDER_HOST_PORT`).
+
 ```bash
-# depuis un conteneur du réseau Compose
-curl -X POST mock-provider:8090/__control -H 'Content-Type: application/json' -d '{"mode":"down"}'
+# Fournisseur en panne pendant 5 minutes, puis retour automatique à la normale (expérience E3)
+curl -X POST 127.0.0.1:8090/control/faults -H 'Content-Type: application/json' \
+  -d '{"mode":"TIMEOUT","durationSec":300}'
 ```
 
-| Champ de `POST /__control` | Effet |
-|----------------------------|-------|
-| `mode: normal` | Fonctionnement nominal |
-| `mode: down` | Répond `503` |
-| `mode: hang` | Ne répond jamais |
-| `mode: ack-then-hang` | Applique l'effet mais ne répond pas (réponse perdue) |
-| `mode: refuse` | Refuse tout (`402`) |
-| `mode: async` | Répond `202` à la préautorisation, puis envoie un webhook |
+| Champ de `POST /control/faults` | Effet |
+|---------------------------------|-------|
+| `mode: NONE` | Fonctionnement nominal |
+| `mode: ERROR_503` | Répond `503` |
+| `mode: TIMEOUT` | Ne répond jamais : le client tombe sur son délai |
+| `mode: TIMEOUT_AFTER_SUCCESS` | Applique l'effet mais ne répond pas (réponse perdue, scénario d'ADR-07) |
+| `mode: REFUSE` | Refuse tout (`402`) |
+| `mode: ASYNC` | Répond `202` à la préautorisation, puis envoie un webhook signé |
 | `latencyMs` | Latence ajoutée à chaque appel |
+| `durationSec` | Durée de la panne : ensuite, retour à `NONE` sans latence |
 | `failNext` | Nombre de prochaines requêtes en `503` |
 | `dropCallbacksPercent` | Part des callbacks refusés à leur première livraison |
 
-- `GET /__control` : configuration, compteurs d'effets, autorisations, virements et callbacks reçus.
-- `POST /__control/reset` : remet tout à zéro.
+| Autre endpoint | Rôle |
+|----------------|------|
+| `GET /control/faults` | Pannes en cours et heure de fin (`endsAt`) |
+| `GET /control/stats` | Appels reçus et autorisations réellement créées (preuve pour E3 et E8) |
+| `GET /control` | Tout l'état : pannes, compteurs, autorisations, virements, callbacks reçus |
+| `POST /control/reset` | Remet tout à zéro |
+
+Le secret de signature des webhooks est lu dans `/run/secrets/PROVIDER_WEBHOOK_SECRET`, ou à défaut dans la variable d'environnement du même nom.
 
 ## Remplacement temporaire d'Order
 

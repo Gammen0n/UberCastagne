@@ -33,6 +33,9 @@ public final class Dtos {
             @NotBlank @Size(max = 2048) String callbackUrl) {
     }
 
+    public record PaymentMethod(@NotBlank @Size(max = 255) String paymentToken) {
+    }
+
     public record Share(
             @NotNull BeneficiaryType beneficiaryType,
             UUID beneficiaryId,
