@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Installe puis exécute la version de Terraform épinglée dans le dépôt."""
+
+import hashlib
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import sys
+import tempfile
+from urllib.request import urlopen
+from zipfile import ZipFile
+
+
+def terraform_binary():
+    root = Path(__file__).resolve().parent.parent
+    version = (root / ".terraform-version").read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Version invalide dans .terraform-version")
+
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    architecture = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(machine)
+    supported_system = system in {"linux", "darwin"} or (system == "windows" and architecture == "amd64")
+    if not supported_system or not architecture:
+        raise ValueError(f"Plateforme Terraform non prise en charge : {system}/{machine}")
+
+    target = f"{system}_{architecture}"
+    executable = "terraform.exe" if system == "windows" else "terraform"
+    tools_dir = Path(os.environ.get("UBERCASTAGNE_TOOLS_DIR", root / ".tools")).expanduser().resolve()
+    binary = tools_dir / "terraform" / version / target / executable
+    if binary.is_file():
+        return binary
+
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    base_url = f"https://releases.hashicorp.com/terraform/{version}"
+    archive_name = f"terraform_{version}_{target}.zip"
+    with urlopen(f"{base_url}/terraform_{version}_SHA256SUMS", timeout=30) as response:
+        manifest = response.read().decode("ascii")
+    checksum = None
+    for line in manifest.splitlines():
+        digest, _, filename = line.partition(" ")
+        if filename.strip() == archive_name:
+            checksum = digest
+            break
+    if checksum is None:
+        raise ValueError(f"Archive absente du manifeste HashiCorp : {archive_name}")
+
+    with tempfile.TemporaryDirectory(dir=binary.parent) as temporary:
+        archive = Path(temporary) / archive_name
+        with urlopen(f"{base_url}/{archive_name}", timeout=30) as response, archive.open("wb") as output:
+            shutil.copyfileobj(response, output)
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != checksum:
+            raise ValueError(f"Somme SHA-256 invalide pour {archive_name}")
+        candidate = Path(temporary) / executable
+        with ZipFile(archive) as package, package.open(executable) as source, candidate.open("wb") as output:
+            shutil.copyfileobj(source, output)
+        candidate.chmod(0o755)
+        candidate.replace(binary)
+
+    return binary
+
+
+if __name__ == "__main__":
+    try:
+        terraform = terraform_binary()
+        os.execv(str(terraform), [str(terraform), *sys.argv[1:]])
+    except (OSError, ValueError) as error:
+        sys.exit(f"Terraform : {error}")

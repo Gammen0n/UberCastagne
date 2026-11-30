@@ -4,4 +4,10 @@ dist/
 .env.*
 !.env.example
 *.log
+/.tools/
+/images.env
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
 

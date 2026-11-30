@@ -1,0 +1,30 @@
+services:
+  front:
+    image: ${FRONT_IMAGE:-ubercastagne-front:local}
+    build: !reset null
+    working_dir: /usr/share/nginx/html
+    command: !reset null
+    volumes: !reset []
+    environment: !reset {}
+    ports: !override
+      - "${PRODUCTION_HTTP_BIND:-0.0.0.0}:${PRODUCTION_HTTP_PORT:-8080}:80"
+    restart: unless-stopped
+
+  back:
+    image: ${BACK_IMAGE:-ubercastagne-back:local}
+    build: !reset null
+    command: npm run start
+    ports: !reset []
+    volumes: !reset []
+    restart: unless-stopped
+
+  migrate:
+    image: ${MIGRATE_IMAGE:-ubercastagne-migrate:local}
+    build: !reset null
+    volumes: !reset []
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-ubercastagne-postgres:local}
+    ports: !reset []
+    volumes: !override
+      - postgres_data:/var/lib/postgresql/data
