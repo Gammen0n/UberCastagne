@@ -207,7 +207,8 @@ class PaymentFlowTest {
         Response replay = create(orderId, 3000, "tok_ok", key);
 
         assertThat(replay.status).isEqualTo(202);
-        assertThat(replay.json).isEqualTo(first.json);
+        // Byte for byte, not only the same JSON content (experiment E8).
+        assertThat(replay.body).isEqualTo(first.body);
         awaitStatus(first.json.get("id").asText(), "AUTHORISED");
         assertThat(FAKE.authorisationEffects).hasValue(1);
         assertThat(count("payments WHERE order_id = '" + orderId + "'")).isEqualTo(1);
@@ -546,7 +547,7 @@ class PaymentFlowTest {
 
     // --- helpers ----------------------------------------------------------------------------------------------
 
-    private record Response(int status, JsonNode json, String location) {
+    private record Response(int status, JsonNode json, String location, String body) {
     }
 
     private String authorised(UUID orderId) throws Exception {
@@ -634,7 +635,8 @@ class PaymentFlowTest {
     private Response send(HttpRequest request) throws Exception {
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         JsonNode json = response.body().isEmpty() ? null : mapper.readTree(response.body());
-        return new Response(response.statusCode(), json, response.headers().firstValue("Location").orElse(null));
+        return new Response(response.statusCode(), json, response.headers().firstValue("Location").orElse(null),
+                response.body());
     }
 
     private void awaitStatus(String id, String status) {

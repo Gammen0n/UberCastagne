@@ -49,7 +49,7 @@ public class IdempotencyService {
 
         StoredResponse response = action.get();
         jdbc.sql("""
-                UPDATE idempotency_keys SET response_status = :status, response_body = CAST(:body AS jsonb)
+                UPDATE idempotency_keys SET response_status = :status, response_body = :body
                 WHERE key = :key
                 """)
                 .param("key", key).param("status", response.status()).param("body", response.body())
@@ -58,7 +58,8 @@ public class IdempotencyService {
     }
 
     private StoredResponse replay(UUID key, String hash) {
-        return jdbc.sql("SELECT request_hash, response_status, response_body::text AS body FROM idempotency_keys WHERE key = :key")
+        // Stored as text, so the replay is byte for byte the first answer.
+        return jdbc.sql("SELECT request_hash, response_status, response_body AS body FROM idempotency_keys WHERE key = :key")
                 .param("key", key)
                 .query((rs, row) -> {
                     if (!hash.equals(rs.getString("request_hash"))) {
