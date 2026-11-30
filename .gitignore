@@ -3,6 +3,13 @@ dist/
 target/
 .env
 .env.*
+!.env.example
 *.log
 .vscode/
+/.tools/
+/images.env
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
 

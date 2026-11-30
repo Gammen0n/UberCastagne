@@ -40,7 +40,7 @@ Le schéma est créé et mis à jour par Flyway au démarrage. On ne modifie jam
 
 ## Configuration
 
-Les secrets sont lus dans `/run/secrets/<NOM>` (Docker secrets, via `spring.config.import: configtree`), ou à défaut dans la variable d'environnement du même nom. Le compose les tire du `.env` de la racine et les monte en fichiers : ils n'apparaissent pas dans `docker inspect`.
+Les secrets sont lus dans `/run/secrets/<NOM>` (Docker secrets, via `spring.config.import: configtree`), ou à défaut dans la variable d'environnement du même nom. Le compose les tire du `.env` de la racine (modèle : `.env.example`) et les monte en fichiers : ils n'apparaissent pas dans `docker inspect`.
 
 | Nom | Contenu |
 |-----|---------|
@@ -66,13 +66,13 @@ Autres variables : `PGHOST`, `PGPORT`, `PROVIDER_BASE_URL`, `CALLBACK_ALLOWED_HO
 | Disjoncteur | `minimum-number-of-calls: 10` (guide 7.4) | 20 | Aligné sur le dossier (§4 et ADR-08 : « 50 % d'échecs sur 20 appels ») |
 | Issues des callbacks | `ACCEPTED` / `DECLINED` (guide 7.3) | `AUTHORISED`, `REFUSED`, `PENDING`, `CAPTURED`, `RELEASED`, `REFUNDED`, `PAID_OUT`, `FAILED` | Noms du dossier (séquence 1, schéma `Payment`) ; contrat dans `openapi/payment.yaml`. Order doit utiliser ces valeurs |
 | Issue `PENDING` | à déclarer dans `common.yaml` | déclarée dans `openapi/payment.yaml` | `common.yaml` n'existe pas encore |
-| Jetons de service | Keycloak, client credentials, rôles dans `realm_access.roles` | Jeton HS256 signé avec `SERVICE_JWT_SECRET`, rôles dans `roles` | Provisoire tant que Keycloak n'est pas dans la stack |
+| Jetons de service | Keycloak, client credentials, rôles dans `realm_access.roles` | Jeton HS256 signé avec `SERVICE_JWT_SECRET`, rôles dans `roles` | Provisoire, en attendant le fournisseur d'identité : Keycloak (ADR-05, contrat commun) ou Zitadel (frontend de `dev`), encore à confirmer par l'équipe (docs/architecture-cible.md). Les jetons de service viendront de ce fournisseur (client credentials), validés par JWKS |
+| Migrations | `db/migrations` appliquées par le service `migrate` (convention du dépôt) | Flyway dans le service, base `payment` exclue de `migrate` | Le guide (étape 3) place les migrations dans chaque service ; le service reste déployable seul |
 | Accès aux données | Spring Data JPA, `ddl-auto: validate` | JdbcClient et SQL explicite | Verrous (`FOR UPDATE SKIP LOCKED`), types énumérés PostgreSQL et requêtes de réservation plus lisibles en SQL |
 | Format des journaux | `logstash` | `ecs` | Les deux sont du JSON structuré lisible par Loki |
 | Webhook du prestataire | tout événement | seulement `authorisation.authorised` et `authorisation.refused` | Seule la préautorisation peut répondre de façon asynchrone (`202`) ; les autres opérations sont rejouées avec leur clé |
 | API de contrôle du mock | `/control/faults`, `/control/stats` | identique, plus le mode `ASYNC`, `failNext` et `dropCallbacksPercent` | Le mock sert aussi aux scénarios webhook et callbacks perdus (E6) |
 | Callbacks sans Order | — | Le mock enregistre les callbacks sur `/internal/orders/{id}/events` | Order n'existe pas encore ; `CALLBACK_ALLOWED_HOSTS` inclut `mock-provider` en attendant |
-| `.env.example` | exigé par la checklist de fin de projet | supprimé ; les variables sont listées dans le README racine | Choix de l'équipe |
 
 ## Cas de reprise
 
@@ -81,4 +81,5 @@ Autres variables : `PGHOST`, `PGPORT`, `PROVIDER_BASE_URL`, `CALLBACK_ALLOWED_HO
 
 ## Pas encore fait
 
-- Passage à Keycloak (voir les écarts).
+- Jetons de service émis par le fournisseur d'identité retenu, Keycloak ou Zitadel (voir les écarts).
+- Image et conteneur du paiement dans le déploiement de production (`infra/service-images.json`, `infra/compose.production.yaml`).
