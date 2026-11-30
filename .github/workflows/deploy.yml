@@ -1,0 +1,87 @@
+name: Déploiement VPS
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    name: Publier les images par composant
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: ubercastagne-packaging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      images: ${{ steps.publish.outputs.images }}
+    steps:
+      - name: Récupérer le commit fusionné
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+
+      - name: Construire et publier les images absentes
+        id: publish
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          python3 infra/package-images.py --publish "ghcr.io/${GITHUB_REPOSITORY,,}" > "$RUNNER_TEMP/images.env"
+          {
+            echo 'images<<OCI_IMAGE_REFS'
+            cat "$RUNNER_TEMP/images.env"
+            echo 'OCI_IMAGE_REFS'
+          } >> "$GITHUB_OUTPUT"
+
+  production:
+    needs: package
+    name: Déployer en production
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: ubercastagne-production
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Récupérer le commit fusionné
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Déployer le commit sur le VPS Debian
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ github.token }}
+          UBERCASTAGNE_IMAGES: ${{ needs.package.outputs.images }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+            echo "Un commit plus récent est déjà sur main. Ce déploiement est ignoré."
+            exit 0
+          fi
+          bash infra/deploy.sh

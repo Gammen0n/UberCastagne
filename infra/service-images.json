@@ -1,0 +1,22 @@
+{
+  "front": {
+    "context": ".",
+    "dockerfile": "infra/front.Dockerfile",
+    "inputs": ["front", "infra/nginx.conf"]
+  },
+  "back": {
+    "context": "back",
+    "dockerfile": "back/Dockerfile",
+    "inputs": ["back"]
+  },
+  "migrate": {
+    "context": ".",
+    "dockerfile": "infra/migrate.Dockerfile",
+    "inputs": ["back/package.json", "back/package-lock.json", "db/migrate.mjs", "db/migrations", "db/seeds"]
+  },
+  "postgres": {
+    "context": ".",
+    "dockerfile": "infra/postgres.Dockerfile",
+    "inputs": ["db/init"]
+  }
+}

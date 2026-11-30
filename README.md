@@ -55,3 +55,37 @@ Créneaux et disponibilités : vendredis et samedis des quatre semaines qui suiv
 | `payment` | tables vides |
 
 Les comptes utilisateurs (clients, combattants, gérants, arbitres, admin) vivent dans Zitadel. Les tables applicatives gardent l'e-mail du compte et une colonne `user_id` (claim `sub` de Zitadel) à remplir une fois les comptes créés. Les e-mails de démonstration sont en `@castagne.local`.
+
+## CI et déploiement
+
+Sur les pull requests vers `dev`, GitHub Actions valide Compose et Terraform, puis lance les tests de démarrage et les suites npm disponibles. Après la première exécution, un administrateur du dépôt peut importer `.github/rulesets/dev.json` sous **Settings → Rules → Rulesets**. Cette règle impose une pull request et le succès de **Build et tests Docker Compose** pour fusionner vers `dev`.
+
+La fusion d’une pull request de `dev` vers `main` déploie son commit sur le VPS Debian existant. Dans l’environnement GitHub **production**, configurer les valeurs suivantes.
+
+| Type | Nom | Valeur |
+|---|---|---|
+| Variable | `VPS_HOST` | Adresse IP du VPS joignable sur le port SSH 22 |
+| Variable | `VPS_USER` | Compte SSH avec les droits root ou un accès à `sudo -n` |
+| Secret | `VPS_SSH_PRIVATE_KEY` | Clé privée de déploiement sans phrase secrète, dont la clé publique est autorisée pour ce compte |
+| Secret | `VPS_KNOWN_HOSTS` | Ligne `known_hosts` pour l’adresse IP, construite à partir de la clé hôte vérifiée par l’accès SSH existant |
+
+Le premier déploiement installe Docker et Terraform sur Debian si nécessaire, puis génère les mots de passe PostgreSQL sur le VPS. Les déploiements suivants réutilisent le même volume de données et le même état Terraform. L’application est accessible en HTTP à l’adresse IP du VPS sur le port 8080 (`http://<IP-du-VPS>:8080`). Le backend et PostgreSQL restent sur le réseau Docker.
+
+### Images et déploiement par service
+
+GitHub Actions publie dans GitHub Container Registry une image distincte pour le frontend, le backend Vite, les migrations et PostgreSQL avec son script d’initialisation. Chaque image est identifiée par les fichiers dont elle dépend. Si ces fichiers sont identiques, le workflow réutilise l’image publiée. Le VPS récupère les références OCI exactes et Docker Compose ne recrée que les conteneurs dont l’image ou la configuration a changé. Les migrations s’exécutent au premier déploiement et quand leur configuration, leur image ou le conteneur PostgreSQL change.
+
+Les services métier prévus sont **Order**, **Fighter Catalogue**, **Venues** et **Payment**. Le catalogue et les salles sont actuellement servis par le même backend Vite. Pour intégrer un nouveau microservice, ajouter son Dockerfile et ses fichiers d’entrée à `infra/service-images.json`, puis déclarer son conteneur dans `infra/compose.production.yaml` avec la variable d’image correspondante, par exemple `ORDER_IMAGE`. Toute bibliothèque commune copiée dans une image doit figurer dans les entrées de cette image.
+
+### Terraform en local
+
+`./scripts/terraform` télécharge la version définie dans `.terraform-version` au premier appel, vérifie la somme SHA-256 publiée par HashiCorp et réutilise ensuite le binaire dans `.tools/`. Le lanceur requiert Python 3. Depuis la racine du dépôt, on peut valider et prévisualiser le déploiement sans accéder au VPS.
+
+```bash
+./scripts/terraform version
+./scripts/terraform -chdir=infra/terraform init -input=false
+./scripts/terraform -chdir=infra/terraform validate
+./scripts/terraform -chdir=infra/terraform plan -input=false \
+  -var="release_dir=$PWD" -var="env_file=$PWD/.env.example" \
+  -var="image_env_file=$PWD/.env.example"
+```

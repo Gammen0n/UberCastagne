@@ -1,0 +1,10 @@
+*
+!back/
+!back/package.json
+!back/package-lock.json
+!db/
+!db/migrate.mjs
+!db/migrations/
+!db/migrations/**
+!db/seeds/
+!db/seeds/**
