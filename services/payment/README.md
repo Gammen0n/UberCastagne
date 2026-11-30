@@ -31,6 +31,13 @@ sh ./mvnw test
 docker compose up -d --build --wait postgres payment mock-provider
 ```
 
+Ce que couvrent les tests :
+
+- `PaymentFlowTest` : le service entier contre PostgreSQL, avec un faux prestataire et un faux Order sur de vraies sockets (cycle de vie, refus, pannes, disjoncteur, idempotence, courses, webhook, callbacks, droits, traceparent, métriques). **Chaque réponse du service y est aussi vérifiée contre `openapi/payment.yaml`** (test de contrat, quelque 400 réponses par exécution).
+- `ContractTest` : vérifie que le contrôle de contrat rejette bien une réponse non conforme.
+- `MockProviderTest` : le service contre le vrai prestataire simulé, construit depuis son Dockerfile : réponse perdue après autorisation (`TIMEOUT_AFTER_SUCCESS`, une seule autorisation, ADR-07) et panne temporaire (`ERROR_503`, reprise automatique).
+- Expériences E3 et E8 sur la stack Docker : [tests/experiments/payment](../../tests/experiments/payment/README.md), résultats dans `docs/results/`.
+
 | Port | Rôle | Exposé |
 |------|------|--------|
 | 8080 | API interne et webhook du prestataire | `127.0.0.1:8084` sur l'hôte, pour le développement |

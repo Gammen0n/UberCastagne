@@ -1,0 +1,37 @@
+{
+  "experiment": "E8",
+  "passed": true,
+  "replays": 5,
+  "results": [
+    {
+      "case": "POST /internal/payments ×10 (5 à la suite, 5 en parallèle), même clé et même corps",
+      "expected": "toutes 202, même réponse, un seul paiement",
+      "observed": "10×202, 1 identifiant(s) de paiement, 1 réponse(s) distincte(s)",
+      "ok": true
+    },
+    {
+      "case": "POST /internal/payments, même clé, montant différent",
+      "expected": "422",
+      "observed": "422",
+      "ok": true
+    },
+    {
+      "case": "POST /internal/payments, autre clé, même commande",
+      "expected": "409 (un paiement par commande, BR-10)",
+      "observed": "409",
+      "ok": true
+    },
+    {
+      "case": "Autorisations créées chez le prestataire",
+      "expected": "1",
+      "observed": "1 (paiement AUTHORISED)",
+      "ok": true
+    },
+    {
+      "case": "POST /internal/payments/{id}/capture ×5 en parallèle, même clé",
+      "expected": "toutes 202, même réponse, une seule capture chez le prestataire",
+      "observed": "5×202, 1 réponse(s) distincte(s), 1 capture(s) chez le prestataire",
+      "ok": true
+    }
+  ]
+}
