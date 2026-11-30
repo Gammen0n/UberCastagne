@@ -5,6 +5,7 @@
 Lancer l'ensemble du projet en mode développement :
 
 ```bash
+cp .env.example .env   # une seule fois, puis changer les mots de passe
 docker compose up --build
 ```
 
@@ -19,4 +20,33 @@ Pour exécuter les applications sans Docker, installer les dépendances dans cha
 
 Créez une instance Zitadel, puis un projet et une application OIDC de type **User Agent**, avec le flux Authorization Code et PKCE. Configurez l'URI de redirection `http://localhost:5173/callback` et l'URI de retour après déconnexion `http://localhost:5173`. Utilisez exactement la même origine dans le navigateur et dans Zitadel (par exemple `localhost`, pas `127.0.0.1`). Activez le mode développement pour les URI HTTP locales si nécessaire.
 
-Copiez `front/.env.example` vers `front/.env` et renseignez l'URL de votre instance et le client ID public. Aucun secret client ne doit être placé dans le frontend. Redémarrez le serveur après modification du fichier. Après connexion, l'application redirige vers `/fighters` ; cette route devra être protégée lors de son intégration. Toute API privée devra aussi vérifier les jetons côté serveur.
+Copiez `front/.env.example` vers `front/.env` et renseignez l'URL de votre instance et le client ID public. Aucun secret client ne doit être placé dans le frontend. Redémarrez le serveur après modification du fichier. Après connexion, l'application redirige vers `/fighters` ; la protection de cette route est côté navigateur. Toute API privée devra aussi vérifier les jetons côté serveur.
+
+## Base de données
+
+Un serveur PostgreSQL héberge une base par service (`orders`, `catalogue`, `venues`, `payment`). Chaque base a son propre rôle (`<base>_svc`), qui n'a pas accès aux autres bases (ADR-04).
+
+- `db/init/00-init.sh` crée les rôles et les bases, puis exécute les scripts de `db/sql/<base>/` dans l'ordre.
+- `db/sql/<base>/01-schema.sql` contient les tables et `02-seed.sql` les données de démonstration.
+
+Les scripts ne s'exécutent **qu'au premier démarrage**, quand le volume est vide. Pour repartir de zéro après une modification :
+
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+Connexion depuis la machine : `localhost:5432`, par exemple `psql -h localhost -U catalogue_svc catalogue`.
+
+### Données de démonstration
+
+Créneaux et disponibilités : vendredis et samedis des quatre semaines qui suivent l'initialisation.
+
+| Base | Contenu |
+|------|---------|
+| `catalogue` | 8 combattants (6 approuvés, 1 en attente, 1 suspendu), leurs tarifs Duel/Show, leurs disponibilités 17 h – 23 h |
+| `venues` | 4 salles (Pau, Bayonne, Toulouse, Bordeaux), 2 créneaux de 2 h par soirée |
+| `orders` | 5 arbitres (4 actifs, 1 inactif) ; aucune commande |
+| `payment` | tables vides |
+
+Les comptes utilisateurs (clients, combattants, gérants, arbitres, admin) vivent dans Zitadel. Les tables applicatives gardent l'e-mail du compte et une colonne `user_id` (claim `sub` de Zitadel) à remplir une fois les comptes créés. Les e-mails de démonstration sont en `@castagne.local`.

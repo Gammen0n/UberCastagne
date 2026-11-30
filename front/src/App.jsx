@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from 'react-oidc-context'
 import Button from '@mui/material/Button'
 import LoginIcon from '@mui/icons-material/Login'
+import Catalog from './pages/Catalog.jsx'
 
 function Home() {
   const auth = useAuth()
@@ -39,6 +40,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/callback" element={auth.isAuthenticated ? <Navigate to="/fighters" replace /> : <main className="home">Connexion en cours…</main>} />
+      <Route path="/catalog" element={<Catalog />} />
+      <Route path="/fighters" element={auth.isLoading ? <main className="home">Chargement…</main> : auth.isAuthenticated ? <Catalog /> : <Navigate to="/" replace />} />
     </Routes>
   )
 }
