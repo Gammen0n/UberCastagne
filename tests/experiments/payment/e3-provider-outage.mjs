@@ -52,8 +52,8 @@ const started = Date.now()
 const elapsed = () => round((Date.now() - started) / 1000)
 const sampler = setInterval(async () => {
   try {
-    const stats = await provider('GET', '/control/stats')
-    samples.push({ t: elapsed(), calls: stats.calls, authorisations: stats.authorisationsCreated })
+    const [stats, faults] = await Promise.all([provider('GET', '/control/stats'), provider('GET', '/control/faults')])
+    samples.push({ t: elapsed(), calls: stats.calls, authorisations: stats.authorisationsCreated, mode: faults.mode })
   } catch { /* the sample is skipped */ }
 }, 1000)
 
@@ -69,28 +69,36 @@ await sendAt(RATE, OUTAGE_SEC, 'outage')
 await Promise.all(pending)
 const peak = await statuses()
 const outageEnd = elapsed()
-const callsAtEnd = samples.at(-1)?.calls ?? 0
 
-// The mock goes back to normal by itself at the end of durationSec.
+// The mock goes back to normal by itself at the end of durationSec. Recovery is measured from that moment, as seen
+// by the sampler, not from the end of the load (which comes later: the last requests and a status read).
 console.log('Retour du prestataire : attente de l\'autorisation de tous les paiements')
+const recoveryAt = () => samples.find((s) => s.t > outageStart && s.mode === 'NONE')?.t ?? null
 let recoveredAfter = null
 let final = {}
-while (elapsed() - outageEnd < RECOVERY_LIMIT_SEC) {
+while (recoveryAt() === null || elapsed() - recoveryAt() < RECOVERY_LIMIT_SEC) {
   final = await statuses()
-  if ((final.AUTHORISED ?? 0) === created.filter((c) => c.id).length) {
-    recoveredAfter = round(elapsed() - outageEnd)
+  if (recoveryAt() !== null && (final.AUTHORISED ?? 0) === created.filter((c) => c.id).length) {
+    recoveredAfter = round(elapsed() - recoveryAt())
     break
   }
-  await sleep(2000)
+  await sleep(1000)
 }
+const providerBackAt = recoveryAt()
+// First new authorisation after the provider came back: when the circuit breaker let calls through again.
+const authorisedBefore = samples.findLast((s) => providerBackAt !== null && s.t <= providerBackAt)?.authorisations ?? 0
+const resumedSample = samples.find((s) => providerBackAt !== null && s.t > providerBackAt
+  && s.authorisations > authorisedBefore)
+const callsResumedAfter = resumedSample ? round(resumedSample.t - providerBackAt) : null
 clearInterval(sampler)
 const stats = await provider('GET', '/control/stats')
 
-// Provider calls during the outage: once the breaker is open, only half-open trials get through.
-const outageSamples = samples.filter((s) => s.t >= outageStart && s.t <= outageEnd)
+// Provider calls while it was down (until it came back): once the breaker is open, only half-open trials get through.
+const outageWindowEnd = providerBackAt ?? outageEnd
+const outageSamples = samples.filter((s) => s.t >= outageStart && s.t < outageWindowEnd)
 const firstOutage = outageSamples[0]?.calls ?? 0
-const callsDuringOutage = callsAtEnd - firstOutage
-const lastMinute = outageSamples.filter((s) => s.t >= outageEnd - 60)
+const callsDuringOutage = (outageSamples.at(-1)?.calls ?? 0) - firstOutage
+const lastMinute = outageSamples.filter((s) => s.t >= outageWindowEnd - 60)
 const callsLastMinute = lastMinute.length > 1 ? lastMinute.at(-1).calls - lastMinute[0].calls : null
 
 const accepted = created.filter((c) => c.status === 202)
@@ -124,9 +132,15 @@ const results = [
     ok: callsDuringOutage < outageLatencies.length,
   },
   {
-    case: 'Reprise après le retour du prestataire',
-    expected: 'tous AUTHORISED en moins de 60 s (RES-1)',
-    observed: recoveredAfter === null ? `non terminée après ${RECOVERY_LIMIT_SEC} s : ${JSON.stringify(final)}` : `${recoveredAfter} s`,
+    case: 'Reprise des appels après le retour du prestataire',
+    expected: '≤ 35 s (le disjoncteur reste ouvert 30 s au plus, ADR-08)',
+    observed: callsResumedAfter === null ? 'n/a' : `${callsResumedAfter} s`,
+    ok: callsResumedAfter !== null && callsResumedAfter <= 35,
+  },
+  {
+    case: 'Tous les paiements autorisés après le retour du prestataire',
+    expected: '< 60 s (RES-1)',
+    observed: recoveredAfter === null ? `non terminé après ${RECOVERY_LIMIT_SEC} s : ${JSON.stringify(final)}` : `${recoveredAfter} s`,
     ok: recoveredAfter !== null && recoveredAfter < 60,
   },
   {
