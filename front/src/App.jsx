@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { useAuth } from 'react-oidc-context'
 import Button from '@mui/material/Button'
 import LoginIcon from '@mui/icons-material/Login'
 import AppShell from './components/AppShell.jsx'
@@ -11,14 +12,14 @@ import Orders from './pages/Orders.jsx'
 import OrderTracking from './pages/OrderTracking.jsx'
 
 function Home() {
-  const navigate = useNavigate()
+  const auth = useAuth()
 
   return (
     <main className="home">
       <Logo variant="compact" tone="light" />
       <Button
         color="inherit"
-        onClick={() => navigate('/index')}
+        onClick={() => void auth.signinRedirect()}
         size="large"
         startIcon={<LoginIcon />}
         variant="contained"
@@ -47,21 +48,40 @@ function Home() {
 }
 
 export default function App() {
+  const auth = useAuth()
+  if (auth.error) return <main className="home">Erreur de connexion : {auth.error.message}</main>
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route element={<AppShell />}>
-        <Route path="/fighters" element={<Fighters />} />
-        <Route path="/fighters/:id" element={<FighterProfile />} />
-        <Route path="/venues" element={<Venues />} />
-        <Route path="/venues/:id" element={<VenueSlots />} />
-        <Route path="/orders" element={<Orders />} />
-        <Route path="/orders/:id" element={<OrderTracking />} />
-      </Route>
-      {/* Former URLs: the empty /index page and the combined /catalog page. */}
-      <Route path="/index" element={<Navigate to="/fighters" replace />} />
-      <Route path="/catalog" element={<Navigate to="/fighters" replace />} />
-      <Route path="*" element={<Navigate to="/fighters" replace />} />
+<Route
+  path="/callback"
+  element={
+    auth.isAuthenticated
+      ? <Navigate to="/fighters" replace />
+      : <main className="home">Connexion en cours…</main>
+  }
+/>
+
+<Route
+  element={
+    auth.isLoading
+      ? <main className="home">Chargement…</main>
+      : auth.isAuthenticated
+        ? <AppShell />
+        : <Navigate to="/" replace />
+  }
+>
+  <Route path="/fighters" element={<Fighters />} />
+  <Route path="/fighters/:id" element={<FighterProfile />} />
+  <Route path="/venues" element={<Venues />} />
+  <Route path="/venues/:id" element={<VenueSlots />} />
+  <Route path="/orders" element={<Orders />} />
+  <Route path="/orders/:id" element={<OrderTracking />} />
+</Route>
+
+<Route path="/index" element={<Navigate to="/fighters" replace />} />
+<Route path="/catalog" element={<Navigate to="/fighters" replace />} />
+<Route path="*" element={<Navigate to="/fighters" replace />} />
     </Routes>
   )
 }
