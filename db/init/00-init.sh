@@ -25,7 +25,10 @@ SQL
     -c "ALTER SCHEMA public OWNER TO ${svc}_svc;"
 
   # Schéma puis données, exécutés avec le rôle du service pour qu'il possède ses tables.
-  for file in /sql/"${svc}"/*.sql; do
+  # Un service qui porte ses migrations (src/main/resources/db/migration) les fournit sous /migrations/<service>.
+  dir="/sql/${svc}"
+  [ -d "/migrations/${svc}" ] && dir="/migrations/${svc}"
+  for file in "${dir}"/*.sql; do
     echo "    ${file}"
     psql -v ON_ERROR_STOP=1 --username "${svc}_svc" --dbname "${svc}" -f "${file}"
   done

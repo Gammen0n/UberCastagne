@@ -35,6 +35,48 @@ services:
       postgres:
         condition: service_healthy
 
+  payment:
+    build:
+      context: ./services/payment
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?copier .env.example en .env}
+      SERVICE_JWT_SECRET: ${SERVICE_JWT_SECRET:?copier .env.example en .env}
+      PROVIDER_WEBHOOK_SECRET: ${PROVIDER_WEBHOOK_SECRET:?copier .env.example en .env}
+      PROVIDER_BASE_URL: http://mock-provider:8090
+      # mock-provider remplace Order pour les callbacks tant que le service n'existe pas.
+      CALLBACK_ALLOWED_HOSTS: order,mock-provider
+    # API interne (ADR : jamais routée par la gateway). Exposée uniquement sur la machine locale, pour le développement.
+    ports:
+      - "127.0.0.1:${PAYMENT_HOST_PORT:-8084}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mock-provider:
+    build:
+      context: ./services/mock-provider
+    restart: unless-stopped
+    environment:
+      PROVIDER_WEBHOOK_SECRET: ${PROVIDER_WEBHOOK_SECRET:?copier .env.example en .env}
+      PAYMENT_WEBHOOK_URL: http://payment:8080/webhooks/provider
+    # Exposé uniquement sur la machine locale, pour injecter des pannes (POST /__control).
+    ports:
+      - "127.0.0.1:${MOCK_PROVIDER_HOST_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8090/health"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+
   postgres:
     image: postgres:17.6-alpine
     restart: unless-stopped
@@ -49,6 +91,8 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - ./db/sql:/sql:ro
+      # Le service de paiement porte son schéma (futures migrations Flyway).
+      - ./services/payment/src/main/resources/db/migration:/migrations/payment:ro
     # Exposé uniquement sur la machine locale, pour inspecter les bases en développement.
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"

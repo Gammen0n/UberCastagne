@@ -1,0 +1,488 @@
+openapi: 3.1.0
+info:
+  title: Uber Castagne - Payment service
+  version: 1.0.0
+  description: |
+    Internal API of the Payment service. It is not routed by the gateway: only Order calls it, on the backend network.
+
+    State-changing calls are asynchronous. The service stores the request, answers 202, and reports the
+    result on the `callbackUrl` given at creation (see `CallbackEvent` and the `paymentEvent` webhook).
+
+    Idempotency: the same `Idempotency-Key` and request return the stored response with no second effect. The same key
+    with another request returns 422. Keys are kept for 7 days. Only accepted requests are stored: a 4xx can be
+    retried with the same key.
+servers:
+  - url: http://payment:8080
+security:
+  - serviceToken: []
+
+paths:
+  /internal/payments:
+    post:
+      operationId: createPayment
+      summary: Request the pre-authorisation of an order's total
+      description: Answers 202 and queues the pre-authorisation. The result arrives on the PREAUTH step.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePayment'
+            example:
+              orderId: 9a6c3f10-2b7e-4d55-8c1a-6f0e2d9b4a71
+              amount: { amount: 32000, currency: EUR }
+              paymentToken: tok_visa_4242
+              captureAt: '2026-12-09T17:00:00Z'
+              callbackUrl: http://order:8080/internal/orders/9a6c3f10-2b7e-4d55-8c1a-6f0e2d9b4a71/events
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          description: This order already has a payment (BR-10).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/KeyReused'
+
+  /internal/payments/{id}:
+    get:
+      operationId: getPayment
+      summary: Read a payment
+      description: Status URL used by Order to reconcile a step when its deadline passes without a callback.
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '200':
+          description: The payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+
+  /internal/payments/{id}/capture:
+    post:
+      operationId: capturePayment
+      summary: Charge the pre-authorised amount
+      description: Requires status AUTHORISED. The result arrives on the CAPTURE step. After a refusal the status stays AUTHORISED.
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/WrongState'
+        '422':
+          $ref: '#/components/responses/KeyReused'
+
+  /internal/payments/{id}/release:
+    post:
+      operationId: releasePayment
+      summary: Release the pre-authorisation (compensation)
+      description: |
+        Accepted before capture, in any state, and safe to repeat. If the pre-authorisation may already have reached the
+        provider, the release waits for its outcome, so nothing stays held. The result arrives on the RELEASE step.
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/WrongState'
+        '422':
+          $ref: '#/components/responses/KeyReused'
+
+  /internal/payments/{id}/refund:
+    post:
+      operationId: refundPayment
+      summary: Refund the whole captured amount
+      description: Requires status CAPTURED and no payout started. The result arrives on the REFUND step.
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/WrongState'
+        '422':
+          $ref: '#/components/responses/KeyReused'
+
+  /internal/payments/{id}/payouts:
+    post:
+      operationId: createPayouts
+      summary: Split the captured amount between the beneficiaries
+      description: |
+        Requires status CAPTURED. The shares must add up to the captured amount (BR-9). A single callback on the PAYOUT
+        step reports the result once every share has reached a final state.
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payouts'
+            example:
+              shares:
+                - beneficiaryType: FIGHTER
+                  beneficiaryId: 7b1e4c2a-0d2f-4c51-9b77-1f3a7c0e9a10
+                  amount: { amount: 20000, currency: EUR }
+                - beneficiaryType: VENUE
+                  beneficiaryId: c3a9f0e2-55d1-4b8e-a0c4-0b6b7d2f1e33
+                  amount: { amount: 7000, currency: EUR }
+                - beneficiaryType: REFEREE
+                  beneficiaryId: 2f1c8b9e-77a0-4c3d-9e51-0a4b6d2c8f19
+                  amount: { amount: 3000, currency: EUR }
+                - beneficiaryType: PLATFORM
+                  amount: { amount: 2000, currency: EUR }
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          description: Invalid shares, for example when their sum differs from the captured amount.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/WrongState'
+        '422':
+          $ref: '#/components/responses/KeyReused'
+
+  /webhooks/provider:
+    post:
+      operationId: receiveProviderWebhook
+      summary: Late result from the payment provider
+      description: Authenticated by its signature, not by a token. Duplicates are ignored by event id.
+      security: []
+      parameters:
+        - name: X-Provider-Signature
+          in: header
+          required: true
+          description: '`t=<epoch seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. Rejected if older than 5 minutes.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderEvent'
+      responses:
+        '200':
+          description: Event received.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          description: Signature missing, invalid or too old.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+webhooks:
+  paymentEvent:
+    post:
+      summary: Result of an asynchronous step, sent to the callbackUrl
+      description: |
+        Delivered at least once, with a service token and X-Correlation-Id. Only a 204 within 2 s is an acknowledgement.
+        Backoff 1 s, 2 s, 4 s... capped at 5 minutes, with jitter, 12 attempts at most. The event is then marked DEAD and
+        `callback_dead_total` increases; Order recovers the state from the status URL at the step deadline.
+
+        Ordering: `sequence` increases per order and step. Duplicates carry the same `eventId`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallbackEvent'
+      responses:
+        '204':
+          description: The event is committed on the consumer's side.
+
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Service token with `service` in its `roles` claim.
+
+  parameters:
+    PaymentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Propagated to the logs, the provider and the callbacks. Generated if absent.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9._-]{1,128}$'
+
+  responses:
+    Accepted:
+      description: Request stored; the result will arrive by callback.
+      headers:
+        Location:
+          description: Status URL of the payment.
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Payment'
+    Problem:
+      description: Error (RFC 9457).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    WrongState:
+      description: The payment's state does not allow this operation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    KeyReused:
+      description: This Idempotency-Key was already used with a different request.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: integer
+          minimum: 0
+          description: Integer cents.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+
+    CreatePayment:
+      type: object
+      required: [orderId, amount, paymentToken, callbackUrl]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/Money'
+        paymentToken:
+          type: string
+          maxLength: 255
+          description: Provider token. Card data never reaches the platform (SEC-6).
+        captureAt:
+          type: string
+          format: date-time
+          description: Planned capture date. Decides whether the pre-authorisation must be renewed.
+        callbackUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Its host must be an allowed service host (CALLBACK_ALLOWED_HOSTS).
+
+    Payment:
+      type: object
+      required: [id, orderId, status, amount, refunded, attempts]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [REQUESTED, AUTHORISED, PENDING_PROVIDER, REFUSED, CAPTURED, RELEASED, REFUNDED, PAID_OUT]
+        amount:
+          $ref: '#/components/schemas/Money'
+        refunded:
+          $ref: '#/components/schemas/Money'
+        authorisationExpiresAt:
+          type: string
+          format: date-time
+        captureAt:
+          type: string
+          format: date-time
+        attempts:
+          type: integer
+          description: Failed attempts to reach the provider.
+
+    Share:
+      type: object
+      required: [beneficiaryType, amount]
+      properties:
+        beneficiaryType:
+          type: string
+          enum: [FIGHTER, VENUE, REFEREE, PLATFORM]
+        beneficiaryId:
+          type: string
+          format: uuid
+          description: Required, except for PLATFORM which must not have one.
+        amount:
+          $ref: '#/components/schemas/Money'
+
+    Payouts:
+      type: object
+      required: [shares]
+      properties:
+        shares:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Share'
+
+    CallbackEvent:
+      type: object
+      required: [eventId, orderId, step, outcome, sequence, resourceId, occurredAt]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+          description: Deduplication key.
+        orderId:
+          type: string
+          format: uuid
+        step:
+          type: string
+          enum: [PREAUTH, PREAUTH_RENEWAL, CAPTURE, RELEASE, REFUND, PAYOUT]
+        outcome:
+          type: string
+          description: |
+            PREAUTH: AUTHORISED, REFUSED or PENDING (provider unavailable, retrying) · PREAUTH_RENEWAL: AUTHORISED or REFUSED ·
+            CAPTURE: CAPTURED or REFUSED · RELEASE: RELEASED · REFUND: REFUNDED or REFUSED · PAYOUT: PAID_OUT or FAILED
+          enum: [AUTHORISED, REFUSED, PENDING, CAPTURED, RELEASED, REFUNDED, PAID_OUT, FAILED]
+        sequence:
+          type: integer
+          minimum: 1
+        reasonCode:
+          type: string
+        reason:
+          type: string
+          description: Plain language, shown to the client.
+        resourceId:
+          type: string
+          format: uuid
+          description: Payment id.
+        occurredAt:
+          type: string
+          format: date-time
+
+    ProviderEvent:
+      type: object
+      required: [id, type, idempotencyKey]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [authorisation.authorised, authorisation.refused]
+        idempotencyKey:
+          type: string
+          format: uuid
+        authorisationId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        code:
+          type: string
+        message:
+          type: string
+
+    Problem:
+      type: object
+      required: [type, title, status, detail, correlationId]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+          description: Plain language.
+        instance:
+          type: string
+        correlationId:
+          type: string
+        errors:
+          type: array
+          description: Field errors, on 400 only.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
