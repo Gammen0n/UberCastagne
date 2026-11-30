@@ -18,5 +18,15 @@
     "context": ".",
     "dockerfile": "infra/postgres.Dockerfile",
     "inputs": ["db/init"]
+  },
+  "payment": {
+    "context": "services/payment",
+    "dockerfile": "services/payment/Dockerfile",
+    "inputs": ["services/payment/pom.xml", "services/payment/src"]
+  },
+  "mock-provider": {
+    "context": "services/mock-provider",
+    "dockerfile": "services/mock-provider/Dockerfile",
+    "inputs": ["services/mock-provider"]
   }
 }

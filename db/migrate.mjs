@@ -17,7 +17,9 @@ import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
-const DATABASES = ['orders', 'catalogue', 'venues', 'payment']
+// payment is not listed: the payment service applies its own migrations at start-up (Flyway,
+// services/payment/src/main/resources/db/migration), so it stays deployable on its own.
+const DATABASES = ['orders', 'catalogue', 'venues']
 const FILE_NAME = /^(\d{3})_[a-z0-9_]+\.sql$/
 // Any constant works; it only has to be the same for every run.
 const LOCK_KEY = 726_001

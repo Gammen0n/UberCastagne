@@ -23,6 +23,17 @@ services:
     build: !reset null
     volumes: !reset []
 
+  # Internal only: reached by the other containers on the Docker network, never published on the host.
+  payment:
+    image: ${PAYMENT_IMAGE:-ubercastagne-payment:local}
+    build: !reset null
+    ports: !reset []
+
+  mock-provider:
+    image: ${MOCK_PROVIDER_IMAGE:-ubercastagne-mock-provider:local}
+    build: !reset null
+    ports: !reset []
+
   postgres:
     image: ${POSTGRES_IMAGE:-ubercastagne-postgres:local}
     ports: !reset []

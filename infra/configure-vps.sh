@@ -43,12 +43,16 @@ as_root systemctl enable --now docker
 mkdir -p "$state_dir"
 (
   flock -x 9
-  if [[ ! -f "$deploy_dir/.env" ]]; then
-    for database in POSTGRES ORDERS_DB CATALOGUE_DB VENUES_DB PAYMENT_DB; do
-      printf '%s_PASSWORD=%s\n' "$database" "$(openssl rand -hex 32)"
-    done > "$deploy_dir/.env.tmp"
-    mv -- "$deploy_dir/.env.tmp" "$deploy_dir/.env"
-  fi
+  # Each missing secret is generated once and then kept: an existing .env only gains the new ones.
+  touch "$deploy_dir/.env"
+  cp -- "$deploy_dir/.env" "$deploy_dir/.env.tmp"
+  for name in POSTGRES_PASSWORD ORDERS_DB_PASSWORD CATALOGUE_DB_PASSWORD VENUES_DB_PASSWORD PAYMENT_DB_PASSWORD \
+      SERVICE_JWT_SECRET PROVIDER_WEBHOOK_SECRET; do
+    if ! grep -q "^${name}=" "$deploy_dir/.env.tmp"; then
+      printf '%s=%s\n' "$name" "$(openssl rand -hex 32)" >> "$deploy_dir/.env.tmp"
+    fi
+  done
+  mv -- "$deploy_dir/.env.tmp" "$deploy_dir/.env"
 
   export TF_IN_AUTOMATION=true
   export UBERCASTAGNE_TOOLS_DIR="$deploy_dir/tools"

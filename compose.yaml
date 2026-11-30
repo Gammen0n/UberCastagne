@@ -36,7 +36,8 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # One-shot: applies pending migrations (and demo seeds) to every database, then exits.
+  # One-shot: applies pending migrations (and demo seeds) to every database except payment
+  # (the payment service runs its own, with Flyway), then exits.
   # It reuses the back image only for Node and the pg driver.
   migrate:
     build:
@@ -52,10 +53,58 @@ services:
       ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?copier .env.example en .env}
       CATALOGUE_DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:?copier .env.example en .env}
       VENUES_DB_PASSWORD: ${VENUES_DB_PASSWORD:?copier .env.example en .env}
-      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?copier .env.example en .env}
     depends_on:
       postgres:
         condition: service_healthy
+
+  payment:
+    build:
+      context: ./services/payment
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PROVIDER_BASE_URL: http://mock-provider:8090
+      # mock-provider remplace Order pour les callbacks tant que le service n'existe pas.
+      CALLBACK_ALLOWED_HOSTS: order,mock-provider
+    # Secrets montés en fichiers sous /run/secrets (lus par Spring avec configtree) : absents de docker inspect.
+    secrets:
+      - source: payment_db_password
+        target: PAYMENT_DB_PASSWORD
+      - source: service_jwt_secret
+        target: SERVICE_JWT_SECRET
+      - source: provider_webhook_secret
+        target: PROVIDER_WEBHOOK_SECRET
+    # API interne (ADR : jamais routée par la gateway). Exposée uniquement sur la machine locale, pour le développement.
+    ports:
+      - "127.0.0.1:${PAYMENT_HOST_PORT:-8084}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mock-provider:
+    build:
+      context: ./services/mock-provider
+    restart: unless-stopped
+    environment:
+      PAYMENT_WEBHOOK_URL: http://payment:8080/webhooks/provider
+    secrets:
+      - source: provider_webhook_secret
+        target: PROVIDER_WEBHOOK_SECRET
+    # Exposé uniquement sur la machine locale, pour injecter des pannes (POST /control/faults).
+    ports:
+      - "127.0.0.1:${MOCK_PROVIDER_HOST_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8090/health"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
 
   postgres:
     image: postgres:17.6-alpine
@@ -85,3 +134,12 @@ volumes:
   front_node_modules:
   back_node_modules:
   postgres_data:
+
+# Valeurs tirées du .env, mais remises aux conteneurs sous forme de fichiers plutôt que de variables d'environnement.
+secrets:
+  payment_db_password:
+    environment: PAYMENT_DB_PASSWORD
+  service_jwt_secret:
+    environment: SERVICE_JWT_SECRET
+  provider_webhook_secret:
+    environment: PROVIDER_WEBHOOK_SECRET

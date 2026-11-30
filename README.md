@@ -11,6 +11,9 @@ docker compose up --build
 
 - Frontend React : http://localhost:5173
 - Backend Vite : http://localhost:3000/api/health
+- Service de paiement (API interne, machine locale uniquement) : http://127.0.0.1:8084 ; prestataire de paiement simulé : http://127.0.0.1:8090
+
+Les microservices écrits à part du back vivent dans `services/` : `services/payment` (Java, Spring Boot) et `services/mock-provider` (prestataire simulé). Le service de paiement et le prestataire simulé reçoivent leurs secrets (`PAYMENT_DB_PASSWORD`, `SERVICE_JWT_SECRET`, `PROVIDER_WEBHOOK_SECRET`) sous forme de fichiers Docker, pas de variables d'environnement : voir [services/payment/README.md](services/payment/README.md).
 
 Les dossiers `front` et `back` sont montés comme volumes Docker : les changements locaux sont pris en compte sans reconstruire les images.
 
@@ -30,6 +33,7 @@ Un serveur PostgreSQL héberge une base par service (`orders`, `catalogue`, `ven
 - `db/migrations/<base>/` contient le schéma, en fichiers numérotés (`001_initial.sql`, `002_…`).
 - `db/seeds/<base>/` contient les données de démonstration.
 - Le service `migrate` applique ce qui manque à **chaque** `docker compose up`, avant le back. Il note ce qui est fait dans la table `schema_migrations` de chaque base.
+- Exception : la base `payment` n'est pas gérée par `migrate`. Le service de paiement applique ses propres migrations au démarrage avec Flyway (`services/payment/src/main/resources/db/migration/V<n>__….sql`, historique dans `flyway_schema_history`), pour rester déployable seul. Même règle : ne jamais modifier une migration appliquée, en écrire une nouvelle.
 
 ### Modifier le schéma
 

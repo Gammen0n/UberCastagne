@@ -2,7 +2,8 @@
 # Exécuté une seule fois par l'image postgres, au premier démarrage (volume vide).
 # Une base et un rôle par service (ADR-04) : aucun rôle ne peut se connecter à la base d'un autre.
 # Seul ce qui demande un superutilisateur est fait ici ; les tables viennent des migrations
-# (db/migrations), appliquées par le service compose "migrate".
+# (db/migrations), appliquées par le service compose "migrate", sauf celles de payment, que le
+# service de paiement crée lui-même au démarrage (Flyway, services/payment/src/main/resources/db/migration).
 set -euo pipefail
 
 SERVICES=(orders catalogue venues payment)

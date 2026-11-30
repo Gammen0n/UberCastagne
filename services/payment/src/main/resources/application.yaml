@@ -1,0 +1,100 @@
+spring:
+  application:
+    name: payment
+  config:
+    # Each file of /run/secrets (Docker secrets) becomes a property named after the file, e.g. PAYMENT_DB_PASSWORD.
+    # Without the folder (tests, local run), the environment variables of the same name are used.
+    import: optional:configtree:/run/secrets/
+  datasource:
+    url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/payment
+    username: payment_svc
+    password: ${PAYMENT_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 2000
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 200
+    accept-count: 100
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  # Santé et métriques sur un port à part : l'API (8080) n'expose aucun endpoint actuator.
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    tags:
+      service: payment
+
+payment:
+  security:
+    # Shared HS256 key until the identity provider is added to the stack.
+    jwt-secret: ${SERVICE_JWT_SECRET}
+    issuer: ubercastagne-internal
+  provider:
+    base-url: ${PROVIDER_BASE_URL:http://mock-provider:8090}
+    webhook-secret: ${PROVIDER_WEBHOOK_SECRET}
+    webhook-tolerance: 5m
+    connect-timeout: 500ms
+    read-timeout: 3s
+  callback:
+    allowed-hosts: ${CALLBACK_ALLOWED_HOSTS:order}
+    timeout: 2s
+    max-attempts: 12
+    max-backoff: 5m
+    poll-interval: PT0.5S
+    batch-size: 50
+  worker:
+    # Each poll takes up to the free bulkhead slots (20): about 200 calls/s at most. After an outage, the backlog
+    # must drain fast enough for RES-1 (all pending payments authorised < 1 min after recovery, experiment E3).
+    poll-interval: PT0.1S
+    lease: 30s
+    # Attempts back off 1 s, 2 s, 4 s... up to this interval, for as long as the provider is down.
+    max-backoff: 30s
+    renewal-margin: 24h
+    renewal-scan-interval: PT1M
+
+# SAD section 4: 50 % failures or slow calls over 20 calls, open 30 s, 3 trial calls; 20 concurrent provider calls.
+resilience4j:
+  circuitbreaker:
+    instances:
+      provider:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 50
+        slow-call-duration-threshold: 3s
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - com.ubercastagne.payment.provider.ProviderUnavailableException
+  bulkhead:
+    instances:
+      provider:
+        max-concurrent-calls: 20
+        max-wait-duration: 0
