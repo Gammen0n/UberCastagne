@@ -3,6 +3,7 @@ WORKDIR /app
 COPY front/package*.json ./
 RUN npm ci
 COPY front/ ./
+COPY infra/frontend.production.env ./.env.production
 RUN npm run build
 
 FROM nginx:alpine

@@ -58,6 +58,8 @@ Les comptes utilisateurs (clients, combattants, gérants, arbitres, admin) viven
 
 ## CI et déploiement
 
+Le build Docker du frontend lit la configuration OIDC publique dans `infra/frontend.production.env`. L’application Zitadel de production utilise le rappel `https://castagne.pourcieux-lab.fr/callback` et revient à `https://castagne.pourcieux-lab.fr` après déconnexion. Une modification de ces paramètres déclenche le packaging du frontend lors de la prochaine livraison.
+
 Sur les pull requests vers `dev`, GitHub Actions valide Compose et Terraform, puis lance les tests de démarrage et les suites npm disponibles. Après la première exécution, un administrateur du dépôt peut importer `.github/rulesets/dev.json` sous **Settings → Rules → Rulesets**. Cette règle impose une pull request et le succès de **Build et tests Docker Compose** pour fusionner vers `dev`.
 
 La fusion d’une pull request de `dev` vers `main` déploie son commit sur le VPS Debian existant. Dans l’environnement GitHub **production**, configurer les valeurs suivantes.
