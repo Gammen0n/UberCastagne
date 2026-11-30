@@ -106,6 +106,7 @@ class PaymentFlowTest {
     @AfterAll
     static void stop() {
         POSTGRES.stop();
+        System.out.println("Contract: " + Contract.CHECKED.get() + " responses checked against openapi/payment.yaml");
     }
 
     // --- nominal workflow -------------------------------------------------------------------------------------
@@ -634,6 +635,11 @@ class PaymentFlowTest {
 
     private Response send(HttpRequest request) throws Exception {
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        String path = request.uri().getPath();
+        // Every answer of the service is also a contract test against openapi/payment.yaml.
+        if (path.startsWith("/internal/payments") || path.startsWith("/webhooks/")) {
+            assertThat(Contract.check(request.method(), path, response)).as("contract deviations").isEmpty();
+        }
         JsonNode json = response.body().isEmpty() ? null : mapper.readTree(response.body());
         return new Response(response.statusCode(), json, response.headers().firstValue("Location").orElse(null),
                 response.body());
