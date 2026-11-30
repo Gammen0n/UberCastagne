@@ -1,15 +1,16 @@
-import { Route, Routes, useNavigate } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from 'react-oidc-context'
 import Button from '@mui/material/Button'
 import LoginIcon from '@mui/icons-material/Login'
 
 function Home() {
-  const navigate = useNavigate()
+  const auth = useAuth()
 
   return (
     <main className="home">
       <Button
         color="inherit"
-        onClick={() => navigate('/index')}
+        onClick={() => void auth.signinRedirect()}
         size="large"
         startIcon={<LoginIcon />}
         variant="contained"
@@ -31,15 +32,13 @@ function Home() {
   )
 }
 
-function Index() {
-  return <main aria-label="Page d'index" />
-}
-
 export default function App() {
+  const auth = useAuth()
+  if (auth.error) return <main className="home">Erreur de connexion : {auth.error.message}</main>
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/index" element={<Index />} />
+      <Route path="/callback" element={auth.isAuthenticated ? <Navigate to="/fighters" replace /> : <main className="home">Connexion en cours…</main>} />
     </Routes>
   )
 }
