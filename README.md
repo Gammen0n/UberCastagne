@@ -2,10 +2,19 @@
 
 ## Démarrage
 
-Lancer l'ensemble du projet en mode développement :
+Créer une seule fois un fichier `.env` à la racine (il n'est jamais commité) avec les variables suivantes :
+
+| Variable | Contenu |
+|----------|---------|
+| `POSTGRES_PASSWORD` | Mot de passe du superutilisateur PostgreSQL |
+| `ORDERS_DB_PASSWORD`, `CATALOGUE_DB_PASSWORD`, `VENUES_DB_PASSWORD`, `PAYMENT_DB_PASSWORD` | Mot de passe du rôle de chaque base |
+| `SERVICE_JWT_SECRET` | Clé des jetons entre services, au moins 32 caractères |
+| `PROVIDER_WEBHOOK_SECRET` | Clé de signature des webhooks du prestataire de paiement, au moins 32 caractères |
+| `POSTGRES_HOST_PORT`, `PAYMENT_HOST_PORT`, `MOCK_PROVIDER_HOST_PORT` | Facultatif : ports locaux (par défaut 5432, 8084, 8090) |
+
+Une valeur aléatoire s'obtient avec `openssl rand -hex 32`. Le service de paiement et le prestataire simulé reçoivent leurs secrets sous forme de fichiers (Docker secrets), pas de variables d'environnement : voir [services/payment/README.md](services/payment/README.md). Puis lancer l'ensemble du projet en mode développement :
 
 ```bash
-cp .env.example .env   # une seule fois, puis changer les mots de passe
 docker compose up --build
 ```
 
@@ -22,6 +31,7 @@ Un serveur PostgreSQL héberge une base par service (`orders`, `catalogue`, `ven
 
 - `db/init/00-init.sh` crée les rôles et les bases, puis exécute les scripts de `db/sql/<base>/` dans l'ordre.
 - `db/sql/<base>/01-schema.sql` contient les tables et `02-seed.sql` les données de démonstration.
+- Exception : le service de paiement crée son schéma lui-même au démarrage avec Flyway, à partir de `services/payment/src/main/resources/db/migration/`. Une modification du schéma se fait par une nouvelle migration (`V2__...sql`), jamais en modifiant `V1__init.sql`.
 
 Les scripts ne s'exécutent **qu'au premier démarrage**, quand le volume est vide. Pour repartir de zéro après une modification :
 

@@ -7,7 +7,7 @@ SERVICES=(orders catalogue venues payment)
 
 for svc in "${SERVICES[@]}"; do
   var="$(echo "${svc}" | tr '[:lower:]' '[:upper:]')_DB_PASSWORD"
-  password="${!var:?La variable ${var} doit être définie (voir .env.example)}"
+  password="${!var:?La variable ${var} doit être définie (voir README)}"
 
   echo "==> Base ${svc}"
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
@@ -24,11 +24,14 @@ SQL
     -c "REVOKE CREATE ON SCHEMA public FROM PUBLIC;" \
     -c "ALTER SCHEMA public OWNER TO ${svc}_svc;"
 
+  # Un service sans dossier db/sql/<service> crée son schéma lui-même au démarrage (Flyway).
+  if [ ! -d "/sql/${svc}" ]; then
+    echo "    schéma créé par le service (Flyway)"
+    continue
+  fi
+
   # Schéma puis données, exécutés avec le rôle du service pour qu'il possède ses tables.
-  # Un service qui porte ses migrations (src/main/resources/db/migration) les fournit sous /migrations/<service>.
-  dir="/sql/${svc}"
-  [ -d "/migrations/${svc}" ] && dir="/migrations/${svc}"
-  for file in "${dir}"/*.sql; do
+  for file in /sql/"${svc}"/*.sql; do
     echo "    ${file}"
     psql -v ON_ERROR_STOP=1 --username "${svc}_svc" --dbname "${svc}" -f "${file}"
   done
