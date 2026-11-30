@@ -68,7 +68,9 @@ payment:
     poll-interval: PT0.5S
     batch-size: 50
   worker:
-    poll-interval: PT0.25S
+    # Each poll takes up to the free bulkhead slots (20): about 200 calls/s at most. After an outage, the backlog
+    # must drain fast enough for RES-1 (all pending payments authorised < 1 min after recovery, experiment E3).
+    poll-interval: PT0.1S
     lease: 30s
     # Attempts back off 1 s, 2 s, 4 s... up to this interval, for as long as the provider is down.
     max-backoff: 30s

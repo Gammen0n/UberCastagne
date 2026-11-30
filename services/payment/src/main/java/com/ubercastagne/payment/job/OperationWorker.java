@@ -1,6 +1,5 @@
 package com.ubercastagne.payment.job;
 
-import com.ubercastagne.payment.common.Backoff;
 import com.ubercastagne.payment.config.PaymentProperties;
 import com.ubercastagne.payment.domain.Operation;
 import com.ubercastagne.payment.domain.OperationType;
@@ -19,8 +18,10 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,7 @@ public class OperationWorker {
 
     private static final Logger log = LoggerFactory.getLogger(OperationWorker.class);
     private static final Duration BULKHEAD_RETRY = Duration.ofSeconds(1);
+    private static final Duration HALF_OPEN_RETRY = Duration.ofSeconds(1);
     private static final String PROVIDER = "provider";
 
     private final OperationRepository operations;
@@ -47,6 +49,8 @@ public class OperationWorker {
     private final CircuitBreaker circuitBreaker;
     private final Bulkhead bulkhead;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    /** When the circuit breaker last opened: operations blocked by it wait until it may let calls through again. */
+    private volatile Instant breakerOpenedAt = Instant.EPOCH;
 
     public OperationWorker(OperationRepository operations, PaymentRepository payments, OperationOutcomes outcomes,
             ProviderClient provider, PaymentProperties properties, CircuitBreakerRegistry breakers,
@@ -58,6 +62,11 @@ public class OperationWorker {
         this.properties = properties;
         this.circuitBreaker = breakers.circuitBreaker(PROVIDER);
         this.bulkhead = bulkheads.bulkhead(PROVIDER);
+        circuitBreaker.getEventPublisher().onStateTransition(event -> {
+            if (event.getStateTransition().getToState() == CircuitBreaker.State.OPEN) {
+                breakerOpenedAt = Instant.now();
+            }
+        });
     }
 
     @Scheduled(fixedDelayString = "${payment.worker.poll-interval}")
@@ -79,7 +88,7 @@ public class OperationWorker {
         try {
             outcomes.apply(operation, call(operation, payment));
         } catch (CallNotPermittedException e) {
-            outcomes.notAttempted(operation, Backoff.after(Integer.MAX_VALUE, properties.worker().maxBackoff()), true);
+            outcomes.notAttempted(operation, untilBreakerMayAllowCalls(), true);
         } catch (BulkheadFullException e) {
             outcomes.notAttempted(operation, BULKHEAD_RETRY, false);
         } catch (ProviderUnavailableException e) {
@@ -90,6 +99,22 @@ public class OperationWorker {
         } finally {
             MDC.clear();
         }
+    }
+
+    /**
+     * Delay for an operation the open circuit breaker refused. It waits until the breaker may let calls through again
+     * (end of the open period, plus up to 1 s so they do not all come back at once), not a fixed backoff: when the
+     * provider is back, the whole backlog is due at once and drains at full speed (RES-1, experiment E3). In the
+     * half-open state, while trial calls decide, it waits 1 s.
+     */
+    private Duration untilBreakerMayAllowCalls() {
+        Duration spread = Duration.ofMillis(ThreadLocalRandom.current().nextLong(1000));
+        if (circuitBreaker.getState() != CircuitBreaker.State.OPEN) {
+            return HALF_OPEN_RETRY.plus(spread);
+        }
+        long openMillis = circuitBreaker.getCircuitBreakerConfig().getWaitIntervalFunctionInOpenState().apply(1);
+        Duration remaining = Duration.between(Instant.now(), breakerOpenedAt.plusMillis(openMillis));
+        return (remaining.isNegative() ? Duration.ZERO : remaining).plus(spread);
     }
 
     private ProviderResult call(Operation operation, Payment payment) {
