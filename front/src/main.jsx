@@ -4,6 +4,14 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { AuthProvider } from 'react-oidc-context'
 import './styles.css'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/barlow-condensed/600.css'
+import '@fontsource/barlow-condensed/700.css'
+import './styles/tokens.css'
+import './styles/base.css'
+import './styles/components.css'
 
 const authority = import.meta.env.VITE_ZITADEL_AUTHORITY
 const clientId = import.meta.env.VITE_ZITADEL_CLIENT_ID
