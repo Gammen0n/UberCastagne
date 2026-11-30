@@ -6,3 +6,4 @@ front/dist/
 front/.env*
 !infra/
 !infra/nginx.conf
+!infra/frontend.production.env

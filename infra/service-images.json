@@ -2,7 +2,7 @@
   "front": {
     "context": ".",
     "dockerfile": "infra/front.Dockerfile",
-    "inputs": ["front", "infra/nginx.conf"]
+    "inputs": ["front", "infra/nginx.conf", "infra/frontend.production.env"]
   },
   "back": {
     "context": "back",
