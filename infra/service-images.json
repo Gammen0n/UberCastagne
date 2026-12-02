@@ -1,4 +1,9 @@
 {
+  "gateway": {
+    "context": "infra/traefik",
+    "dockerfile": "infra/traefik/Dockerfile",
+    "inputs": ["infra/traefik/routes.yaml"]
+  },
   "front": {
     "context": ".",
     "dockerfile": "infra/front.Dockerfile",

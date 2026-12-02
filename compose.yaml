@@ -1,4 +1,18 @@
 services:
+  gateway:
+    build:
+      context: ./infra/traefik
+    environment:
+      FRONT_URL: http://front:5173
+    ports:
+      - "${GATEWAY_HOST_PORT:-5173}:8080"
+    networks:
+      - edge
+      - backend
+    depends_on:
+      - front
+      - back
+
   front:
     build:
       context: ./front
@@ -9,12 +23,9 @@ services:
       - ./front:/app
       - front_node_modules:/app/node_modules
     environment:
-      API_URL: http://back:3000
       WATCH_POLLING: "true"
-    ports:
-      - "5173:5173"
-    depends_on:
-      - back
+    networks:
+      - edge
 
   back:
     build:
@@ -30,8 +41,9 @@ services:
       PGPORT: 5432
       CATALOGUE_DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:?copier .env.example en .env}
       VENUES_DB_PASSWORD: ${VENUES_DB_PASSWORD:?copier .env.example en .env}
-    ports:
-      - "3000:3000"
+    networks:
+      - backend
+      - data
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -53,6 +65,8 @@ services:
       ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?copier .env.example en .env}
       CATALOGUE_DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:?copier .env.example en .env}
       VENUES_DB_PASSWORD: ${VENUES_DB_PASSWORD:?copier .env.example en .env}
+    networks:
+      - data
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,6 +89,10 @@ services:
         target: SERVICE_JWT_SECRET
       - source: provider_webhook_secret
         target: PROVIDER_WEBHOOK_SECRET
+    networks:
+      - backend
+      - data
+      - external
     # API interne (ADR : jamais routée par la gateway). Exposée uniquement sur la machine locale, pour le développement.
     ports:
       - "127.0.0.1:${PAYMENT_HOST_PORT:-8084}:8080"
@@ -97,6 +115,8 @@ services:
     secrets:
       - source: provider_webhook_secret
         target: PROVIDER_WEBHOOK_SECRET
+    networks:
+      - external
     # Exposé uniquement sur la machine locale, pour injecter des pannes (POST /control/faults).
     ports:
       - "127.0.0.1:${MOCK_PROVIDER_HOST_PORT:-8090}:8090"
@@ -119,6 +139,8 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - data
     # Exposé uniquement sur la machine locale, pour inspecter les bases en développement.
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
@@ -129,6 +151,12 @@ services:
       interval: 5s
       timeout: 2s
       retries: 10
+
+networks:
+  edge:
+  backend:
+  data:
+  external:
 
 volumes:
   front_node_modules:
