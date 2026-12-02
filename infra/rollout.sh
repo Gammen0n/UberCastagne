@@ -47,7 +47,8 @@ while IFS= read -r service; do
 done <<< "$services"
 
 # On the first gateway release, Nginx still owns the public port.
-if [[ -n $("${compose[@]}" port front 80 2>/dev/null) ]]; then
+if previous_address=$("${compose[@]}" port front 80 2>/dev/null) &&
+  [[ ${previous_address##*:} =~ ^[1-9][0-9]*$ ]]; then
   "${compose[@]}" pull --policy missing gateway front
   "${compose[@]}" up --no-deps --no-build --pull missing --wait --wait-timeout 120 front
 fi
