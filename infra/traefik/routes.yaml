@@ -1,0 +1,63 @@
+http:
+  routers:
+    catalogue:
+      rule: "Path(`/api/v1/fighters`) || PathPrefix(`/api/v1/fighters/`)"
+      service: legacy-back
+      middlewares: [api-rate-limit, legacy-path]
+
+    venues:
+      rule: "Path(`/api/v1/venues`) || PathPrefix(`/api/v1/venues/`)"
+      service: legacy-back
+      middlewares: [api-rate-limit, legacy-path]
+
+    # Keep the existing React clients working while the versioned API is adopted.
+    legacy-catalogue:
+      rule: "Path(`/api/fighters`) || PathPrefix(`/api/fighters/`)"
+      service: legacy-back
+      middlewares: [api-rate-limit]
+
+    legacy-venues:
+      rule: "Path(`/api/venues`) || PathPrefix(`/api/venues/`)"
+      service: legacy-back
+      middlewares: [api-rate-limit]
+
+    backend-health:
+      rule: "Path(`/api/health`)"
+      service: legacy-back
+
+    frontend:
+      # Reserved paths must never fall back to the React app.
+      rule: >-
+        PathPrefix(`/`)
+        && !PathRegexp(`^/(api|internal|actuator|webhooks|control)(/|$)`)
+      service: frontend
+
+  middlewares:
+    api-rate-limit:
+      rateLimit:
+        average: 20
+        period: 1s
+        burst: 40
+        sourceCriterion:
+          requestHeaderName: X-Real-IP
+
+    legacy-path:
+      replacePathRegex:
+        regex: "^/api/v1(/.*)$"
+        replacement: "/api${1}"
+
+  services:
+    legacy-back:
+      loadBalancer:
+        passHostHeader: false
+        healthCheck:
+          path: /api/health
+          interval: 5s
+          timeout: 2s
+        servers:
+          - url: http://back:3000
+
+    frontend:
+      loadBalancer:
+        servers:
+          - url: '{{ env "FRONT_URL" }}'

@@ -9,8 +9,8 @@ cp .env.example .env   # une seule fois, puis changer les mots de passe
 docker compose up --build
 ```
 
-- Frontend React : http://localhost:5173
-- Backend Vite : http://localhost:3000/api/health
+- La passerelle Traefik sert React sur http://localhost:5173 et le backend sur http://localhost:5173/api/health.
+- Le catalogue et les salles sont accessibles sous `/api/v1/fighters` et `/api/v1/venues`. Les URLs `/api/fighters` et `/api/venues` restent disponibles pour le frontend actuel.
 - Service de paiement (API interne, machine locale uniquement) : http://127.0.0.1:8084 ; prestataire de paiement simulé : http://127.0.0.1:8090
 
 Les microservices écrits à part du back vivent dans `services/` : `services/payment` (Java, Spring Boot) et `services/mock-provider` (prestataire simulé). Le service de paiement et le prestataire simulé reçoivent leurs secrets (`PAYMENT_DB_PASSWORD`, `SERVICE_JWT_SECRET`, `PROVIDER_WEBHOOK_SECRET`) sous forme de fichiers Docker, pas de variables d'environnement : voir [services/payment/README.md](services/payment/README.md).
@@ -75,13 +75,15 @@ La fusion d’une pull request de `dev` vers `main` déploie son commit sur le V
 | Secret | `VPS_SSH_PRIVATE_KEY` | Clé privée de déploiement sans phrase secrète, dont la clé publique est autorisée pour ce compte |
 | Secret | `VPS_KNOWN_HOSTS` | Ligne `known_hosts` pour l’adresse IP, construite à partir de la clé hôte vérifiée par l’accès SSH existant |
 
-Le premier déploiement installe Docker et Terraform sur Debian si nécessaire, puis génère les mots de passe PostgreSQL sur le VPS. Les déploiements suivants réutilisent le même volume de données et le même état Terraform. L’application est accessible en HTTP à l’adresse IP du VPS sur le port 8080 (`http://<IP-du-VPS>:8080`). Le backend et PostgreSQL restent sur le réseau Docker.
+Le premier déploiement installe Docker et Terraform sur Debian si nécessaire, puis génère les mots de passe PostgreSQL sur le VPS. Les déploiements suivants réutilisent le même volume de données et le même état Terraform. Traefik publie l’application sur le port 8080. Pour un accès via Caddy sur le même hôte, configurer `reverse_proxy 127.0.0.1:8080` et définir `PRODUCTION_HTTP_BIND=127.0.0.1` dans le fichier d’environnement persistant du VPS.
+
+Traefik limite les appels API à 20 requêtes par seconde avec des pointes de 40 par IP et par routeur. Derrière Caddy, renseigner `TRAEFIK_TRUSTED_PROXY_IPS` avec l’adresse source exacte de Caddy telle que Traefik la voit, et configurer `header_up X-Real-IP {client_ip}` dans le bloc `reverse_proxy` de Caddy. Tant que ce réglage manque, les clients derrière Caddy partagent la limite de l’adresse du proxy.
 
 ### Images et déploiement par service
 
-GitHub Actions publie dans GitHub Container Registry une image distincte pour le frontend, le backend Vite, les migrations et PostgreSQL avec son script d’initialisation. Chaque image est identifiée par les fichiers dont elle dépend. Si ces fichiers sont identiques, le workflow réutilise l’image publiée. Le VPS récupère les références OCI exactes et Docker Compose ne recrée que les conteneurs dont l’image ou la configuration a changé. Les migrations s’exécutent au premier déploiement et quand leur configuration, leur image ou le conteneur PostgreSQL change.
+GitHub Actions publie dans GitHub Container Registry les images du [manifeste de production](infra/service-images.json), dont celle de Traefik qui contient la [configuration de routage](infra/traefik/routes.yaml). Chaque image est identifiée par les fichiers dont elle dépend. Si ces fichiers sont identiques, le workflow réutilise l’image publiée. Le VPS récupère les références OCI exactes et Docker Compose ne recrée que les conteneurs dont l’image ou la configuration a changé. Les migrations s’exécutent au premier déploiement et quand leur configuration, leur image ou le conteneur PostgreSQL change.
 
-Les services métier prévus sont **Order**, **Fighter Catalogue**, **Venues** et **Payment**. Le catalogue et les salles sont actuellement servis par le même backend Vite. Pour intégrer un nouveau microservice, ajouter son Dockerfile et ses fichiers d’entrée à `infra/service-images.json`, puis déclarer son conteneur dans `infra/compose.production.yaml` avec la variable d’image correspondante, par exemple `ORDER_IMAGE`. Toute bibliothèque commune copiée dans une image doit figurer dans les entrées de cette image.
+Le catalogue et les salles sont actuellement servis par le même backend Vite. Pour basculer une route versionnée vers son service Spring Boot, modifier sa destination et retirer la réécriture temporaire du chemin. Ajouter le Dockerfile et ses fichiers d’entrée à `infra/service-images.json`, puis déclarer le service dans Compose et son image dans la surcharge de production, par exemple `ORDER_IMAGE`. Toute bibliothèque commune copiée dans une image doit figurer dans les entrées de cette image. Payment et le prestataire simulé communiquent via le réseau `external`. L’API interne de Payment et son webhook restent hors du routage public.
 
 ### Terraform en local
 

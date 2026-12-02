@@ -45,9 +45,23 @@ while IFS= read -r service; do
     *) application+=("$service") ;;
   esac
 done <<< "$services"
+
+# On the first gateway release, Nginx still owns the public port.
+if [[ -n $("${compose[@]}" port front 80 2>/dev/null) ]]; then
+  "${compose[@]}" pull --policy missing gateway front
+  "${compose[@]}" up --no-deps --no-build --pull missing --wait --wait-timeout 120 front
+fi
+
 "${compose[@]}" up --no-deps --no-build --pull missing --wait --wait-timeout 180 "${application[@]}"
 
-address=$("${compose[@]}" port front 80)
-base_url="http://127.0.0.1:${address##*:}"
+address=$("${compose[@]}" port gateway 8080)
+host=${address%:*}
+case "$host" in
+  0.0.0.0) host=127.0.0.1 ;;
+  ::|\[::\]) host='[::1]' ;;
+  \[*\]) ;;
+  *:*) host="[$host]" ;;
+esac
+base_url="http://$host:${address##*:}"
 curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 "$base_url/" >/dev/null
 curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 "$base_url/api/health" >/dev/null

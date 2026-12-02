@@ -48,12 +48,22 @@ jobs:
       - name: Construire et démarrer les conteneurs
         run: docker compose up --build --wait --wait-timeout 120
 
-      - name: Vérifier le frontend et le backend
+      - name: Vérifier le frontend et les API via Traefik
         run: |
-          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 \
-            http://127.0.0.1:5173/ --output /dev/null
-          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 \
-            http://127.0.0.1:3000/api/health | jq --exit-status '.status == "ok"'
+          gateway=http://127.0.0.1:5173
+          request=(curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 --max-time 5)
+          "${request[@]}" "$gateway/" --output /dev/null
+          "${request[@]}" "$gateway/api/health" | jq --exit-status '.status == "ok"'
+          for resource in fighters venues; do
+            legacy=$("${request[@]}" "$gateway/api/$resource?limit=1")
+            versioned=$("${request[@]}" "$gateway/api/v1/$resource?limit=1")
+            jq --exit-status '.items | length == 1' <<< "$versioned"
+            diff -u <(jq -S . <<< "$legacy") <(jq -S . <<< "$versioned")
+          done
+          for path in /internal/payments /webhooks/provider /actuator/health /control/stats /api/v1/unknown; do
+            status=$(curl --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "$gateway$path")
+            test "$status" = 404
+          done
           docker compose exec -T front npm run build
 
       - name: Vérifier les schémas PostgreSQL
