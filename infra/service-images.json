@@ -1,0 +1,37 @@
+{
+  "gateway": {
+    "context": "infra/traefik",
+    "dockerfile": "infra/traefik/Dockerfile",
+    "inputs": ["infra/traefik/routes.yaml"]
+  },
+  "front": {
+    "context": ".",
+    "dockerfile": "infra/front.Dockerfile",
+    "inputs": ["front", "infra/nginx.conf", "infra/frontend.production.env"]
+  },
+  "back": {
+    "context": "back",
+    "dockerfile": "back/Dockerfile",
+    "inputs": ["back"]
+  },
+  "migrate": {
+    "context": ".",
+    "dockerfile": "infra/migrate.Dockerfile",
+    "inputs": ["back/package.json", "back/package-lock.json", "db/migrate.mjs", "db/migrations", "db/seeds"]
+  },
+  "postgres": {
+    "context": ".",
+    "dockerfile": "infra/postgres.Dockerfile",
+    "inputs": ["db/init"]
+  },
+  "payment": {
+    "context": "services/payment",
+    "dockerfile": "services/payment/Dockerfile",
+    "inputs": ["services/payment/pom.xml", "services/payment/src"]
+  },
+  "mock-provider": {
+    "context": "services/mock-provider",
+    "dockerfile": "services/mock-provider/Dockerfile",
+    "inputs": ["services/mock-provider"]
+  }
+}

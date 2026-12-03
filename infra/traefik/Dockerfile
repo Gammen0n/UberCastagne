@@ -1,0 +1,9 @@
+FROM ghcr.io/traefik/traefik:v3.7.20@sha256:f454571dee2afa1fc77287d811e92ce3c4353e82802116b0622a3665322b63aa
+
+ENV TRAEFIK_ENTRYPOINTS_WEB_ADDRESS=:8080 \
+    TRAEFIK_PROVIDERS_FILE_FILENAME=/etc/traefik/routes.yaml \
+    TRAEFIK_PROVIDERS_FILE_WATCH=false \
+    TRAEFIK_ACCESSLOG=true \
+    TRAEFIK_ACCESSLOG_FORMAT=json
+
+COPY routes.yaml /etc/traefik/routes.yaml

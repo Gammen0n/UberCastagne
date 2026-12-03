@@ -1,0 +1,48 @@
+services:
+  gateway:
+    image: ${GATEWAY_IMAGE:-ubercastagne-gateway:local}
+    build: !reset null
+    environment:
+      FRONT_URL: http://front:80
+      TRAEFIK_ENTRYPOINTS_WEB_FORWARDEDHEADERS_TRUSTEDIPS: ${TRAEFIK_TRUSTED_PROXY_IPS:-}
+    ports: !override
+      - "${PRODUCTION_HTTP_BIND:-0.0.0.0}:${PRODUCTION_HTTP_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  front:
+    image: ${FRONT_IMAGE:-ubercastagne-front:local}
+    build: !reset null
+    working_dir: /usr/share/nginx/html
+    command: !reset null
+    volumes: !reset []
+    environment: !reset {}
+    restart: unless-stopped
+
+  back:
+    image: ${BACK_IMAGE:-ubercastagne-back:local}
+    build: !reset null
+    command: npm run start
+    volumes: !reset []
+    restart: unless-stopped
+
+  migrate:
+    image: ${MIGRATE_IMAGE:-ubercastagne-migrate:local}
+    build: !reset null
+    volumes: !reset []
+
+  # Internal only: reached by the other containers on the Docker network, never published on the host.
+  payment:
+    image: ${PAYMENT_IMAGE:-ubercastagne-payment:local}
+    build: !reset null
+    ports: !reset []
+
+  mock-provider:
+    image: ${MOCK_PROVIDER_IMAGE:-ubercastagne-mock-provider:local}
+    build: !reset null
+    ports: !reset []
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-ubercastagne-postgres:local}
+    ports: !reset []
+    volumes: !override
+      - postgres_data:/var/lib/postgresql/data

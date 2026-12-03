@@ -1,0 +1,95 @@
+name: CI vers dev
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Build et tests Docker Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_ENV_FILES: .env.example
+      COMPOSE_PROJECT_NAME: ubercastagne-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Valider la configuration
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f infra/compose.production.yaml config --quiet
+          bash -n db/init/00-init.sh
+          bash -n scripts/generate-branch-id.sh
+          bash -n infra/deploy.sh
+          bash -n infra/configure-vps.sh
+          bash -n infra/rollout.sh
+          services=$(docker compose -f compose.yaml -f infra/compose.production.yaml config --services)
+          images=$(python3 infra/package-images.py --fingerprints)
+          diff -u <(sort <<< "$services") <(cut -d= -f1 <<< "$images" | sort)
+
+      - name: Valider le module Terraform
+        run: |
+          ./scripts/terraform -chdir=infra/terraform fmt -check
+          ./scripts/terraform -chdir=infra/terraform init -backend=false -input=false
+          ./scripts/terraform -chdir=infra/terraform validate
+
+      - name: Construire et démarrer les conteneurs
+        run: docker compose up --build --wait --wait-timeout 120
+
+      - name: Vérifier le frontend et les API via Traefik
+        run: |
+          gateway=http://127.0.0.1:5173
+          request=(curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 --max-time 5)
+          "${request[@]}" "$gateway/" --output /dev/null
+          "${request[@]}" "$gateway/api/health" | jq --exit-status '.status == "ok"'
+          for resource in fighters venues; do
+            legacy=$("${request[@]}" "$gateway/api/$resource?limit=1")
+            versioned=$("${request[@]}" "$gateway/api/v1/$resource?limit=1")
+            jq --exit-status '.items | length == 1' <<< "$versioned"
+            diff -u <(jq -S . <<< "$legacy") <(jq -S . <<< "$versioned")
+          done
+          for path in /internal/payments /webhooks/provider /actuator/health /control/stats /api/v1/unknown; do
+            status=$(curl --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "$gateway$path")
+            test "$status" = 404
+          done
+          docker compose exec -T front npm run build
+
+      - name: Vérifier les schémas PostgreSQL
+        run: |
+          docker compose exec -T postgres bash -s <<'BASH'
+          set -euo pipefail
+          for entry in orders:orders catalogue:fighters venues:slots payment:payments; do
+            database=${entry%:*}
+            table=${entry#*:}
+            password_var=${database^^}_DB_PASSWORD
+            printf 'Vérification de %s.%s\n' "$database" "$table"
+            PGPASSWORD=${!password_var} psql --host 127.0.0.1 --username "${database}_svc" \
+              --dbname "$database" --no-password --set ON_ERROR_STOP=1 \
+              --command "SELECT 1 FROM public.$table LIMIT 0"
+          done
+          BASH
+
+      - name: Exécuter les suites npm disponibles
+        run: |
+          docker compose exec -T front npm test --if-present
+          docker compose exec -T back npm test --if-present
+
+      - name: Afficher les journaux en cas d’échec
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Nettoyer les conteneurs et volumes de CI
+        if: always()
+        run: docker compose down --volumes
