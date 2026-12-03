@@ -9,15 +9,20 @@
     "dockerfile": "infra/front.Dockerfile",
     "inputs": ["front", "infra/nginx.conf", "infra/frontend.production.env"]
   },
-  "back": {
-    "context": "back",
-    "dockerfile": "back/Dockerfile",
-    "inputs": ["back"]
+  "catalogue": {
+    "context": "services",
+    "dockerfile": "services/catalogue/Dockerfile",
+    "inputs": ["services/catalogue/pom.xml", "services/catalogue/src", "services/read-api"]
+  },
+  "venues": {
+    "context": "services",
+    "dockerfile": "services/venues/Dockerfile",
+    "inputs": ["services/venues/pom.xml", "services/venues/src", "services/read-api"]
   },
   "migrate": {
     "context": ".",
     "dockerfile": "infra/migrate.Dockerfile",
-    "inputs": ["back/package.json", "back/package-lock.json", "db/migrate.mjs", "db/migrations", "db/seeds"]
+    "inputs": ["db/package.json", "db/package-lock.json", "db/migrate.mjs", "db/migrations", "db/seeds"]
   },
   "postgres": {
     "context": ".",

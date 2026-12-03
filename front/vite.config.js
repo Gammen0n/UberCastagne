@@ -6,9 +6,9 @@ export default defineConfig({
   server: {
     // Docker on Windows does not forward file change events to bind mounts; poll instead.
     watch: { usePolling: process.env.WATCH_POLLING === 'true' },
-    // The browser calls /api on the front's origin; Vite forwards it to the back.
+    // The browser calls /api on the front's origin; Vite forwards it to Traefik in standalone development.
     proxy: {
-      '/api': process.env.API_URL ?? 'http://localhost:3000',
+      '/api': process.env.API_URL ?? 'http://localhost:8080',
     },
   },
 })

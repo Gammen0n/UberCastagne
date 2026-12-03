@@ -1,6 +1,6 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY back/package*.json ./
+COPY db/package*.json ./
 RUN npm ci --omit=dev
 COPY db/migrate.mjs ./db/
 COPY db/migrations/ ./db/migrations/

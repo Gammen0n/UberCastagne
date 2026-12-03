@@ -53,7 +53,7 @@ if previous_address=$("${compose[@]}" port front 80 2>/dev/null) &&
   "${compose[@]}" up --no-deps --no-build --pull missing --wait --wait-timeout 120 front
 fi
 
-"${compose[@]}" up --no-deps --no-build --pull missing --wait --wait-timeout 180 "${application[@]}"
+"${compose[@]}" up --remove-orphans --no-deps --no-build --pull missing --wait --wait-timeout 180 "${application[@]}"
 
 address=$("${compose[@]}" port gateway 8080)
 host=${address%:*}
@@ -66,3 +66,6 @@ esac
 base_url="http://$host:${address##*:}"
 curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 "$base_url/" >/dev/null
 curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 "$base_url/api/health" >/dev/null
+for resource in fighters venues; do
+  curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 "$base_url/api/v1/$resource?limit=1" >/dev/null
+done
