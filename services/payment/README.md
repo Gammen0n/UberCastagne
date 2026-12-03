@@ -20,23 +20,12 @@ src/main/java/com/ubercastagne/payment/
 src/main/resources/db/migration/   migrations Flyway (V1__init.sql, V2__…)
 ```
 
-## Lancer et tester
+## Lancer
 
 ```bash
-# Tests (Docker démarré : Testcontainers lance un PostgreSQL). Sous Windows, depuis Git Bash :
-# mvnw.cmd échoue si le chemin du profil utilisateur contient un espace.
-sh ./mvnw test
-
 # Dans la stack, depuis la racine du dépôt
 docker compose up -d --build --wait postgres payment mock-provider
 ```
-
-Ce que couvrent les tests :
-
-- `PaymentFlowTest` : le service entier contre PostgreSQL, avec un faux prestataire et un faux Order sur de vraies sockets (cycle de vie, refus, pannes, disjoncteur, idempotence, courses, webhook, callbacks, droits, traceparent, métriques). **Chaque réponse du service y est aussi vérifiée contre `openapi/payment.yaml`** (test de contrat, quelque 400 réponses par exécution).
-- `ContractTest` : vérifie que le contrôle de contrat rejette bien une réponse non conforme.
-- `MockProviderTest` : le service contre le vrai prestataire simulé, construit depuis son Dockerfile : réponse perdue après autorisation (`TIMEOUT_AFTER_SUCCESS`, une seule autorisation, ADR-07) et panne temporaire (`ERROR_503`, reprise automatique).
-- Expériences E3 et E8 sur la stack Docker : [tests/experiments/payment](../../tests/experiments/payment/README.md), résultats dans `docs/results/`.
 
 | Port | Rôle | Exposé |
 |------|------|--------|
@@ -44,6 +33,51 @@ Ce que couvrent les tests :
 | 8081 | Actuator : `/actuator/health/{liveness,readiness}`, `/actuator/prometheus` | non |
 
 Le schéma est créé et mis à jour par Flyway au démarrage. On ne modifie jamais une migration appliquée : un changement passe par une nouvelle migration, additive tant que l'ancienne version doit pouvoir tourner (mise à jour et retour arrière, étape 13 du guide).
+
+## Tests
+
+Sous Windows, lancer Maven depuis Git Bash avec `sh ./mvnw` : `mvnw.cmd` échoue si le chemin du profil utilisateur contient un espace.
+
+| Niveau | Commande (dans `services/payment`) | Docker | Durée |
+|--------|------------------------------------|--------|-------|
+| Unitaires (`*Test`) | `sh ./mvnw test` | non | ~30 s |
+| Unitaires + intégration (`*IT`) | `sh ./mvnw verify` | oui | ~2 min |
+| Régression seulement | `sh ./mvnw verify -Dgroups=regression` | oui | ~35 s |
+| Bout en bout, sur la stack lancée | `node tests/e2e/payment-smoke.mjs` (depuis la racine) | stack | ~5 s |
+| Expériences de charge et de panne | voir [tests/experiments/payment](../../tests/experiments/payment/README.md) | stack | 1 à 7 min |
+
+### Unitaires : règles et logique, sans base ni réseau
+
+| Classe | Ce qui est vérifié |
+|--------|--------------------|
+| `PaymentServiceTest` | Règles métier avec dépendances simulées (Mockito) : création (hôte de callback autorisé, montant, un paiement par commande, BR-10), capture, libération (préautorisation jamais envoyée, incertaine, refusée, déjà libérée), remboursement, versements (somme des parts BR-9, bénéficiaire unique, part `PLATFORM`, devise), nouvelle carte, relance des versements |
+| `OperationOutcomesTest` | Effet de chaque réponse du prestataire sur le paiement et callback envoyé à Order : autorisé, refusé, en attente, indisponible (callback `PENDING` après 3 échecs, une seule fois), disjoncteur ouvert, capture, libération, nouvelle carte, annulation, versements |
+| `WebhookServiceTest` | Signature HMAC-SHA256 (bon secret, corps modifié, message trop ancien ou futur, en-tête absent ou mal formé), doublons, type inconnu, opération d'un autre type |
+| `ProviderClientTest` | Lecture des réponses du prestataire sur un serveur HTTP local : résultat, `202`, refus (`4xx`), inconnu (`5xx`, `429`, réponse illisible, délai dépassé, prestataire injoignable) ; en-têtes `Idempotency-Key`, `X-Correlation-Id`, `traceparent` ; chemins appelés |
+| `DtosValidationTest` | Contraintes des requêtes (champs obligatoires, devise, longueurs, 1 à 10 parts) |
+| `TraceParentTest`, `CorrelationTest` | Format W3C `traceparent`, nouvelle trace si l'en-tête est invalide, identifiants dans les journaux |
+| `OperationWorkerDelayTest` | Délai d'une opération refusée par le disjoncteur ouvert (régression d'E3) |
+| `BackoffTest` | Backoff exponentiel plafonné avec aléa |
+| `ContractTest` | Le contrôle de contrat rejette bien une réponse non conforme |
+
+### Intégration : PostgreSQL réel (Testcontainers)
+
+| Classe | Ce qui est vérifié |
+|--------|--------------------|
+| `PaymentFlowIT` | Le service entier, avec un faux prestataire et un faux Order sur de vraies sockets : cycle de vie, idempotence, concurrence, pannes, disjoncteur, webhook, callbacks, reprises, traceparent, sécurité, ports et métriques. **Chaque réponse est vérifiée contre `openapi/payment.yaml`** (test de contrat, environ 420 réponses) |
+| `MockProviderIT` | Le service contre le vrai prestataire simulé, construit depuis son Dockerfile : réponse perdue (`TIMEOUT_AFTER_SUCCESS`, une seule autorisation, ADR-07), panne temporaire (`ERROR_503`, reprise) |
+| `RepositoryIT` | Le SQL : deux workers ne prennent jamais la même opération (`SKIP LOCKED`), bail, ordre des opérations d'un paiement, index uniques (un paiement par commande, un versement par bénéficiaire y compris `PLATFORM`), sélection des renouvellements |
+| `MigrationIT` | Migrations Flyway depuis une base vide et d'une version à l'autre, tables attendues, aucune colonne de carte (SEC-6) |
+
+### Régression : un test par défaut déjà trouvé (`@Tag("regression")`)
+
+| Défaut | Trouvé par | Test |
+|--------|-----------|------|
+| Le rejeu idempotent renvoyait le même JSON mais pas le même texte (stockage `jsonb`) | E8, 30/11/2026 | `PaymentFlowIT.sameKeyAndBodyReplays…`, `MigrationIT.storedResponsesSurvive…`, `MigrationIT.aTextResponseIsStored…` |
+| Après une panne, la file repartait sur 30 s de plus (reprise en 69 s, RES-1 non respecté) | E3, 30/11/2026 | `OperationWorkerDelayTest` |
+| V3 utilisait de nouvelles valeurs d'énumération dans la transaction qui les ajoute | migration, 30/11/2026 | `MigrationIT.anExistingDatabaseUpgradesStepByStep` |
+
+Un nouveau défaut se corrige avec un test qui le reproduit, étiqueté `regression` et ajouté à ce tableau.
 
 ## Configuration
 

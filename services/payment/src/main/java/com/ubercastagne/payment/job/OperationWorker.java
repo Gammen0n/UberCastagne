@@ -108,12 +108,18 @@ public class OperationWorker {
      * half-open state, while trial calls decide, it waits 1 s.
      */
     private Duration untilBreakerMayAllowCalls() {
-        Duration spread = Duration.ofMillis(ThreadLocalRandom.current().nextLong(1000));
-        if (circuitBreaker.getState() != CircuitBreaker.State.OPEN) {
+        long openMillis = circuitBreaker.getCircuitBreakerConfig().getWaitIntervalFunctionInOpenState().apply(1);
+        return delayForRefusedCall(circuitBreaker.getState(), breakerOpenedAt, Duration.ofMillis(openMillis),
+                Instant.now(), Duration.ofMillis(ThreadLocalRandom.current().nextLong(1000)));
+    }
+
+    /** Pure part of {@link #untilBreakerMayAllowCalls()}: no clock, no randomness, so it can be unit tested. */
+    static Duration delayForRefusedCall(CircuitBreaker.State state, Instant openedAt, Duration openWait, Instant now,
+            Duration spread) {
+        if (state != CircuitBreaker.State.OPEN) {
             return HALF_OPEN_RETRY.plus(spread);
         }
-        long openMillis = circuitBreaker.getCircuitBreakerConfig().getWaitIntervalFunctionInOpenState().apply(1);
-        Duration remaining = Duration.between(Instant.now(), breakerOpenedAt.plusMillis(openMillis));
+        Duration remaining = Duration.between(now, openedAt.plus(openWait));
         return (remaining.isNegative() ? Duration.ZERO : remaining).plus(spread);
     }
 

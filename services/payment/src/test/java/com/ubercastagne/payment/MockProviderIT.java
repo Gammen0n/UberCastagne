@@ -40,7 +40,7 @@ import org.testcontainers.images.builder.ImageFromDockerfile;
  * modes of the guide (section 7.1). Order is still a stand-in that records the callbacks.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class MockProviderTest {
+class MockProviderIT {
 
     private static final String JWT_SECRET = "test-service-jwt-secret-at-least-32-characters";
     private static final String WEBHOOK_SECRET = "test-webhook-secret-at-least-32-characters";
@@ -72,7 +72,7 @@ class MockProviderTest {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("payment.security.jwt-secret", () -> JWT_SECRET);
         registry.add("payment.provider.webhook-secret", () -> WEBHOOK_SECRET);
-        registry.add("payment.provider.base-url", MockProviderTest::providerUrl);
+        registry.add("payment.provider.base-url", MockProviderIT::providerUrl);
         // Short client timeout, so that a provider which never answers is detected quickly.
         registry.add("payment.provider.read-timeout", () -> "1s");
         registry.add("payment.callback.allowed-hosts", () -> "localhost");

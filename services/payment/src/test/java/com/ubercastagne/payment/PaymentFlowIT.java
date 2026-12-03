@@ -31,6 +31,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
@@ -46,7 +47,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 // Spring Boot turns metrics export off in tests; the Prometheus endpoint is part of what is tested here.
 @AutoConfigureObservability
-class PaymentFlowTest {
+class PaymentFlowIT {
 
     private static final String JWT_SECRET = "test-service-jwt-secret-at-least-32-characters";
     private static final String WEBHOOK_SECRET = "test-webhook-secret-at-least-32-characters";
@@ -200,7 +201,9 @@ class PaymentFlowTest {
 
     // --- idempotency ------------------------------------------------------------------------------------------
 
+    /** Regression of experiment E8 (2026-11-30): the replay must be the first answer byte for byte. */
     @Test
+    @Tag("regression")
     void sameKeyAndBodyReplaysTheResponseWithNoSecondEffect() throws Exception {
         UUID orderId = UUID.randomUUID();
         UUID key = UUID.randomUUID();
