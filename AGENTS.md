@@ -10,7 +10,7 @@ Suivre [l’architecture cible d’UberCastagne](docs/architecture-cible.md) pou
 
 ## Repères dans le dépôt
 
-- `front/` contient le frontend React. `back/` contient le backend Node.js et Vite.
+- `front/` contient le frontend React. `services/` contient Catalogue, Venues, Payment et le prestataire de paiement simulé.
 - `compose.yaml` définit l’environnement de développement. `db/` contient l’initialisation et les scripts SQL. Une instance PostgreSQL héberge quatre bases avec des rôles distincts pour `orders`, `catalogue`, `venues` et `payment`.
 - Vérifier la branche courante avant de s’appuyer sur un fichier ou sur une fonctionnalité, car `main` et `dev` peuvent différer.
 

@@ -1,3 +1,4 @@
+import { useAuth } from 'react-oidc-context'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Button from '../components/Button.jsx'
@@ -9,7 +10,8 @@ import { useApi } from '../lib/api.js'
 import { formatCode, formatDateTime, formatMoney } from '../lib/format.js'
 
 export default function Orders() {
-  const { status, data, error, reload } = useApi('/api/orders')
+  const auth = useAuth()
+  const { status, data, error, reload } = useApi('/api/v1/orders', { accessToken: auth.user?.access_token })
   const orders = data?.items ?? []
 
   return (

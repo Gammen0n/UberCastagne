@@ -18,11 +18,19 @@ services:
     environment: !reset {}
     restart: unless-stopped
 
-  back:
-    image: ${BACK_IMAGE:-ubercastagne-back:local}
+  catalogue:
+    image: ${CATALOGUE_IMAGE:-ubercastagne-catalogue:local}
     build: !reset null
-    command: npm run start
-    volumes: !reset []
+    restart: unless-stopped
+
+  venues:
+    image: ${VENUES_IMAGE:-ubercastagne-venues:local}
+    build: !reset null
+    restart: unless-stopped
+
+  order:
+    image: ${ORDER_IMAGE:-ubercastagne-order:local}
+    build: !reset null
     restart: unless-stopped
 
   migrate:

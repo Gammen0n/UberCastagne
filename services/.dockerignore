@@ -1,0 +1,17 @@
+*
+!catalogue/
+!catalogue/pom.xml
+!catalogue/src/
+!catalogue/src/**
+!venues/
+!venues/pom.xml
+!venues/src/
+!venues/src/**
+!read-api/
+!read-api/pom.xml
+!read-api/src/
+!read-api/src/**
+!order/
+!order/pom.xml
+!order/src/
+!order/src/**

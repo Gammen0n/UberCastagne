@@ -10,6 +10,8 @@ import FighterProfile from './pages/FighterProfile.jsx'
 import VenueSlots from './pages/VenueSlots.jsx'
 import Orders from './pages/Orders.jsx'
 import OrderTracking from './pages/OrderTracking.jsx'
+import NewOrder from './pages/NewOrder.jsx'
+import FighterBookings from './pages/FighterBookings.jsx'
 
 function Home() {
   const auth = useAuth()
@@ -76,6 +78,8 @@ export default function App() {
   <Route path="/venues" element={<Venues />} />
   <Route path="/venues/:id" element={<VenueSlots />} />
   <Route path="/orders" element={<Orders />} />
+  <Route path="/orders/new" element={<NewOrder />} />
+  <Route path="/fighter-bookings" element={<FighterBookings />} />
   <Route path="/orders/:id" element={<OrderTracking />} />
 </Route>
 

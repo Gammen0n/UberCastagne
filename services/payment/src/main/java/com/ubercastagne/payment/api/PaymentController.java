@@ -40,6 +40,12 @@ public class PaymentController {
         return payments.get(id);
     }
 
+    @GetMapping("/{id}/events/{step}/latest")
+    ResponseEntity<String> latestEvent(@PathVariable UUID id, @PathVariable String step) {
+        return payments.latestEvent(id, step).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @PostMapping("/{id}/capture")
     ResponseEntity<String> capture(@PathVariable UUID id, @RequestHeader(IDEMPOTENCY_KEY) UUID key) {
         return respond(payments.capture(key, id));

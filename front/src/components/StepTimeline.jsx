@@ -5,16 +5,22 @@ import { formatDateTime } from '../lib/format.js'
 
 // Saga steps in display order. API step names (SAD 3.4) are grouped under these labels.
 const STAGES = [
-  { key: 'FIGHTER', label: 'Fighter', match: (name) => name.startsWith('FIGHTER') },
-  { key: 'VENUE', label: 'Venue', match: (name) => name === 'VENUE' },
+  { key: 'FIGHTER', label: 'Fighter', match: (name) => name.startsWith('FIGHTER') || name.startsWith('RELEASE_FIGHTER') },
+  { key: 'VENUE', label: 'Venue', match: (name) => name === 'VENUE' || name === 'VENUE_CONFIRM' || name === 'VENUE_RELEASE' },
   { key: 'REFEREE', label: 'Referee', match: (name) => name === 'REFEREE' },
   { key: 'INSURANCE', label: 'Insurance', match: (name) => name === 'INSURANCE' },
-  { key: 'PAYMENT', label: 'Payment', match: (name) => name === 'PREAUTH' || name === 'PREAUTH_RENEWAL' },
+  { key: 'PAYMENT', label: 'Payment', match: (name) => ['PREAUTH', 'PREAUTH_RENEWAL', 'RELEASE', 'REFUND'].includes(name) },
   { key: 'CAPTURE', label: 'Capture', match: (name) => name === 'CAPTURE' },
   { key: 'RESULT', label: 'Result', match: (name) => name === 'RESULT' || name === 'PAYOUT' },
 ]
 
-const SUFFIX = { FIGHTER_A: 'A', FIGHTER_B: 'B', PREAUTH_RENEWAL: 'renewal', PAYOUT: 'payout' }
+const SUFFIX = {
+  FIGHTER_A: 'A', FIGHTER_B: 'B',
+  RELEASE_FIGHTER: 'release', RELEASE_FIGHTER_A: 'A release', RELEASE_FIGHTER_B: 'B release',
+  VENUE_CONFIRM: 'confirmation', VENUE_RELEASE: 'release',
+  PREAUTH_RENEWAL: 'renewal', RELEASE: 'release', REFUND: 'refund',
+  PAYOUT: 'payout',
+}
 
 // One row per API step; stages the API has not reported yet appear as "Not started".
 function rows(steps) {

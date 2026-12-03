@@ -76,6 +76,30 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
 
+  /internal/payments/{id}/events/{step}/latest:
+    get:
+      operationId: getLatestPaymentEvent
+      summary: Read the latest outcome of a payment step for reconciliation
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - name: step
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [PREAUTH, PREAUTH_RENEWAL, CAPTURE, RELEASE, REFUND, PAYOUT]
+      responses:
+        '200':
+          description: The latest stored event, regardless of its delivery status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallbackEvent'
+        '204':
+          description: The payment has no recorded outcome for this step yet.
+        '404':
+          $ref: '#/components/responses/Problem'
+
   /internal/payments/{id}/capture:
     post:
       operationId: capturePayment
