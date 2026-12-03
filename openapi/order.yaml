@@ -1,0 +1,304 @@
+openapi: 3.1.0
+info:
+  title: UberCastagne Order
+  version: 1.0.0
+  description: Order quotes, booking, tracking and results. Monetary amounts are integer EUR cents.
+security:
+  - userToken: []
+paths:
+  /api/v1/orders/quote:
+    post:
+      operationId: quoteOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Selection' }
+      responses:
+        '200':
+          description: Fresh price and resource snapshot. A quote does not reserve anything.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/orders:
+    get:
+      operationId: listMyOrders
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: The caller's orders, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Summary' }
+                  nextCursor: { type: [string, 'null'] }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createOrder
+      description: Requires the client role and verified age. The same key and request replay the stored acceptance for seven days.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Selection'
+                - type: object
+                  required: [paymentToken, quotedTotalCents]
+                  properties:
+                    paymentToken: { type: string, minLength: 1, maxLength: 255, writeOnly: true }
+                    quotedTotalCents: { type: integer, minimum: 1 }
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getOrder
+      responses:
+        '200':
+          description: Order data and timeline for the client or assigned referee.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Detail' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: cancelOrder
+      description: Start cancellation and any compensation on behalf of the owner.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/orders/{id}/platform-cancel:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: cancelOrderByPlatform
+      description: Requires the platform administrator role. Releases an uncaptured payment or refunds a captured one before payouts.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/orders/{id}/result:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: recordOrderResult
+      description: Requires the assigned referee and a paid booking past its start time. A fighter no-show triggers compensation.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome, decision]
+              properties:
+                outcome: { enum: [WIN, DRAW, NO_CONTEST, NO_SHOW] }
+                winnerFighterId: { type: [string, 'null'], format: uuid }
+                decision: { type: string, minLength: 1, maxLength: 500 }
+                rounds: { type: [integer, 'null'], minimum: 0, maximum: 32767 }
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /internal/orders/{id}/events:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: receiveOrderEvent
+      description: Only the trusted service for the given step can submit it. The event is acknowledged after commit.
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: './payment.yaml#/components/schemas/CallbackEvent'
+                - $ref: '#/components/schemas/CatalogueEvent'
+      responses:
+        '204':
+          description: Committed, including duplicate or outdated events.
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    userToken: { type: http, scheme: bearer, bearerFormat: JWT, description: Zitadel access token }
+    serviceToken: { type: http, scheme: bearer, bearerFormat: JWT, description: Internal service access token }
+  parameters:
+    OrderId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Accepted:
+      description: The command was recorded. Read the order at Location for its current state.
+      headers:
+        Location:
+          schema: { type: string }
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id, status]
+            properties:
+              id: { type: string, format: uuid }
+              status: { type: string }
+    Problem:
+      description: Problem Details.
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            properties:
+              type: { type: string }
+              title: { type: string }
+              status: { type: integer }
+              detail: { type: string }
+              instance: { type: string }
+  schemas:
+    Selection:
+      type: object
+      required: [package, fighterIds, slotId, discipline]
+      properties:
+        package: { enum: [DUEL, SHOW] }
+        fighterIds:
+          type: array
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        slotId: { type: string, format: uuid }
+        discipline: { type: string }
+    Price:
+      type: object
+      required: [fighters, venue, referee, insurance, fees, total]
+      properties:
+        fighters: { $ref: './payment.yaml#/components/schemas/Money' }
+        venue: { $ref: './payment.yaml#/components/schemas/Money' }
+        referee: { $ref: './payment.yaml#/components/schemas/Money' }
+        insurance: { $ref: './payment.yaml#/components/schemas/Money' }
+        fees: { $ref: './payment.yaml#/components/schemas/Money' }
+        total: { $ref: './payment.yaml#/components/schemas/Money' }
+    Fighter:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: [string, 'null'] }
+        priceCents: { type: integer }
+    Venue:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: [string, 'null'] }
+        city: { type: [string, 'null'] }
+    Quote:
+      type: object
+      properties:
+        venue: { $ref: '#/components/schemas/Venue' }
+        slotId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        fighters:
+          type: array
+          items: { $ref: '#/components/schemas/Fighter' }
+        referee:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            priceCents: { type: integer }
+        price: { $ref: '#/components/schemas/Price' }
+    Summary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        package: { type: string }
+        status: { enum: [CREATED, IN_PROGRESS, PAYMENT_PENDING, CONFIRMED, PAID, COMPLETED, CANCELLED, FAILED] }
+        fightAt: { type: string, format: date-time }
+        price: { $ref: '#/components/schemas/Price' }
+    Detail:
+      allOf:
+        - $ref: '#/components/schemas/Summary'
+        - type: object
+          properties:
+            fighters:
+              type: array
+              items: { $ref: '#/components/schemas/Fighter' }
+            venue: { $ref: '#/components/schemas/Venue' }
+            failureReason: { type: [string, 'null'] }
+            canCancel: { type: boolean }
+            canRecordResult: { type: boolean }
+            steps:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  status: { enum: [NOT_STARTED, PENDING, DONE, FAILED, EXPIRED, COMPENSATED] }
+                  reason: { type: [string, 'null'] }
+                  updatedAt: { type: string, format: date-time }
+                  deadline: { type: [string, 'null'], format: date-time }
+                  resourceId: { type: [string, 'null'], format: uuid }
+                  sequence: { type: integer }
+            timeline:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: integer }
+                  type: { type: string }
+                  step: { type: [string, 'null'] }
+                  reason: { type: [string, 'null'] }
+                  occurredAt: { type: string, format: date-time }
+    CatalogueEvent:
+      type: object
+      required: [eventId, orderId, step, outcome, sequence, resourceId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        step: { enum: [FIGHTER, FIGHTER_A, FIGHTER_B] }
+        outcome: { enum: [ACCEPTED, DECLINED, EXPIRED, WITHDRAWN] }
+        sequence: { type: integer, minimum: 1 }
+        resourceId: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+        reason: { type: [string, 'null'] }

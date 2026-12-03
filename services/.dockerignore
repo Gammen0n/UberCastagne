@@ -11,3 +11,7 @@
 !read-api/pom.xml
 !read-api/src/
 !read-api/src/**
+!order/
+!order/pom.xml
+!order/src/
+!order/src/**

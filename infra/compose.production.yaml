@@ -28,6 +28,11 @@ services:
     build: !reset null
     restart: unless-stopped
 
+  order:
+    image: ${ORDER_IMAGE:-ubercastagne-order:local}
+    build: !reset null
+    restart: unless-stopped
+
   migrate:
     image: ${MIGRATE_IMAGE:-ubercastagne-migrate:local}
     build: !reset null

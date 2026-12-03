@@ -5,6 +5,7 @@ const NAV = [
   { to: '/fighters', label: 'Fighters' },
   { to: '/venues', label: 'Venues' },
   { to: '/orders', label: 'My orders' },
+  { to: '/fighter-bookings', label: 'Booking requests' },
 ]
 
 export default function AppShell() {

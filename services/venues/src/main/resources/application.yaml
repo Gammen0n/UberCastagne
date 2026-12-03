@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:configtree:/run/secrets/
   application:
     name: venues
   datasource:
@@ -21,3 +23,11 @@ management:
       group:
         readiness:
           include: readinessState,db
+
+castagne:
+  auth:
+    issuer: ${ZITADEL_ISSUER:}
+    jwks: ${ZITADEL_JWKS:}
+    project: ${ZITADEL_API_PROJECT_ID:}
+    organization: ${ZITADEL_ORGANIZATION_ID:}
+    internal-secret: ${SERVICE_JWT_SECRET:}

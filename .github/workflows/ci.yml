@@ -77,6 +77,14 @@ jobs:
             status=$(curl --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "$gateway$path")
             test "$status" = 404
           done
+          for path in /api/v1/orders /api/v1/fighter-bookings; do
+            for attempt in 1 2 3 4 5; do
+              status=$(curl --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "$gateway$path")
+              [[ "$status" == 503 ]] || break
+              sleep 2
+            done
+            test "$status" = 401
+          done
           docker compose exec -T front npm run build
 
       - name: Vérifier les schémas PostgreSQL

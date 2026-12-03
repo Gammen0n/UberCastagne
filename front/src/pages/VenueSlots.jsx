@@ -22,7 +22,7 @@ function groupByDay(slots) {
   return days
 }
 
-function Slot({ slot }) {
+function Slot({ slot, venueId }) {
   return (
     <li className={slot.available ? 'slot' : 'slot slot-booked'}>
       <span className="slot-time">{formatTimeRange(slot.startsAt, slot.endsAt)}</span>
@@ -31,6 +31,9 @@ function Slot({ slot }) {
         <Icon as={slot.available ? CheckCircle2 : Lock} />
         {slot.available ? 'Available' : 'Booked'}
       </span>
+      {slot.available && (
+        <Button size="sm" to={`/orders/new?slot=${slot.id}&venue=${venueId}`}>Book</Button>
+      )}
     </li>
   )
 }
@@ -102,7 +105,7 @@ export default function VenueSlots() {
                     <section key={day.key} className="panel slot-day" aria-label={formatDay(day.startsAt)}>
                       <h3 className="slot-day-title">{formatDay(day.startsAt)}</h3>
                       <ul className="slot-list">
-                        {day.slots.map((slot) => <Slot key={slot.id} slot={slot} />)}
+                        {day.slots.map((slot) => <Slot key={slot.id} slot={slot} venueId={id} />)}
                       </ul>
                     </section>
                   ))}

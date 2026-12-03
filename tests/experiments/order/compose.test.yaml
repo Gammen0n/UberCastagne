@@ -1,0 +1,22 @@
+services:
+  order:
+    environment: &identity
+      ZITADEL_ISSUER: http://order-test-idp:8099
+      ZITADEL_JWKS: http://order-test-idp:8099/jwks
+      ZITADEL_API_PROJECT_ID: order-test-project
+      ZITADEL_ORGANIZATION_ID: order-test-org
+  catalogue:
+    environment: *identity
+  order-test-idp:
+    image: node:24-alpine
+    command: node /tests/identity.mjs
+    volumes:
+      - ./tests/experiments/order:/tests:ro
+    networks:
+      - backend
+      - external
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8099/jwks"]
+      interval: 2s
+      timeout: 1s
+      retries: 5

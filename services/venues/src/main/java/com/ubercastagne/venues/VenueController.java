@@ -31,7 +31,7 @@ import static com.ubercastagne.readapi.ReadQueries.uuid;
 @RestController
 class VenueController {
     private static final String FREE_SLOT = """
-            NOT EXISTS (SELECT 1 FROM holds h WHERE h.slot_id = s.id AND h.status IN ('HELD', 'CONFIRMED'))
+            NOT EXISTS (SELECT 1 FROM holds h WHERE h.slot_id = s.id AND (h.status = 'CONFIRMED' OR (h.status = 'HELD' AND h.expires_at > now())))
             """;
     private static final String VENUES = """
             SELECT v.id, v.name, v.address, v.postal_code, v.city, v.capacity, v.disciplines,

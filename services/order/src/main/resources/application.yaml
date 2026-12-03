@@ -1,0 +1,43 @@
+spring:
+  config:
+    import: optional:configtree:/run/secrets/
+  application:
+    name: order
+  datasource:
+    url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/orders?connectTimeout=2
+    username: orders_svc
+    password: ${ORDERS_DB_PASSWORD}
+    hikari:
+      connection-timeout: 2000
+      connection-init-sql: SET statement_timeout = '2s'
+  mvc:
+    problemdetails:
+      enabled: true
+management:
+  server:
+    port: 8081
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+castagne:
+  auth:
+    issuer: ${ZITADEL_ISSUER:}
+    jwks: ${ZITADEL_JWKS:}
+    project: ${ZITADEL_API_PROJECT_ID:}
+    organization: ${ZITADEL_ORGANIZATION_ID:}
+    internal-secret: ${SERVICE_JWT_SECRET:}
+  order:
+    catalogue: ${CATALOGUE_BASE_URL:http://catalogue:8080}
+    venues: ${VENUES_BASE_URL:http://venues:8080}
+    payment: ${PAYMENT_BASE_URL:http://payment:8080}
+    callback-base: ${ORDER_BASE_URL:http://order:8080}
+    insurance-cents: ${ORDER_INSURANCE_CENTS:4000}
+    fee-basis-points: ${ORDER_FEE_BASIS_POINTS:1000}
+    client-role: ${ORDER_CLIENT_ROLE:client}
+    referee-role: ${ORDER_REFEREE_ROLE:referee}
+    admin-role: ${ORDER_ADMIN_ROLE:admin}

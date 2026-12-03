@@ -1,6 +1,6 @@
 # Expériences du service de paiement
 
-Scripts Node (version 20 ou plus, sans dépendance) des expériences E3 et E8 du dossier d'architecture (§6), au niveau du service de paiement : ils appellent directement `/internal/payments`, comme le ferait Order. Les versions complètes, à travers `POST /api/v1/orders`, viendront quand Order existera.
+Scripts Node (version 20 ou plus, sans dépendance) des expériences E3 et E8 du dossier d'architecture (§6), au niveau du service de paiement : ils appellent directement `/internal/payments`, comme le ferait Order. Le parcours de commande qui passe par `POST /api/v1/orders` est vérifié dans [les expériences Order](../order/README.md).
 
 Chaque exécution écrit ses mesures dans `docs/results/<expérience>-<date>.md` (tableau attendu et observé) et `.json` (données brutes), et se termine en erreur si une mesure n'est pas conforme.
 

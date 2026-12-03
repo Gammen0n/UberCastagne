@@ -13,9 +13,11 @@ docker compose up --build
 - Le catalogue et les salles sont accessibles sous `/api/v1/fighters` et `/api/v1/venues`. Les URLs `/api/fighters` et `/api/venues` restent disponibles pour le frontend actuel.
 - Service de paiement (API interne, machine locale uniquement) : http://127.0.0.1:8084 ; prestataire de paiement simulé : http://127.0.0.1:8090
 
-Les services Spring Boot vivent dans `services/catalogue`, `services/venues` et `services/payment`. Le catalogue et les salles sont accessibles en lecture. Le prestataire simulé vit dans `services/mock-provider`. Docker monte les secrets utilisés par Payment et le prestataire simulé sous forme de fichiers. [Configuration de Payment](services/payment/README.md)
+Les services Spring Boot vivent dans `services/catalogue`, `services/venues`, `services/order` et `services/payment`. Le catalogue et les salles sont accessibles en lecture. Le prestataire simulé vit dans `services/mock-provider`. Docker monte les secrets utilisés par Payment et le prestataire simulé sous forme de fichiers. [Configuration de Payment](services/payment/README.md)
 
 Le dossier `front` est monté dans le conteneur de développement pour prendre en compte les modifications React. Pour lancer Vite directement sur la machine, installer les dépendances dans `front`, définir `API_URL` vers l’adresse de Traefik, puis utiliser `npm run dev` sur un port distinct de celui de la passerelle.
+
+Le parcours de commande commence sur un créneau disponible dans React. Order fournit le devis, le suivi et les actions de commande. Les combattants répondent depuis **Booking requests**. [Service Order](services/order/README.md) · [Test de bout en bout](tests/experiments/order/README.md)
 
 ## Authentification Zitadel
 

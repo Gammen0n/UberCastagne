@@ -21,6 +21,16 @@ http:
       service: venues
       middlewares: [api-rate-limit]
 
+    order:
+      rule: "Path(`/api/v1/orders`) || PathPrefix(`/api/v1/orders/`)"
+      service: order
+      middlewares: [api-rate-limit]
+
+    fighter-bookings:
+      rule: "Path(`/api/v1/fighter-bookings`) || PathPrefix(`/api/v1/fighter-bookings/`)"
+      service: catalogue
+      middlewares: [api-rate-limit]
+
     backend-health:
       rule: "Path(`/api/health`)"
       service: catalogue
@@ -42,6 +52,16 @@ http:
           requestHeaderName: X-Real-IP
 
   services:
+    order:
+      loadBalancer:
+        healthCheck:
+          path: /actuator/health/readiness
+          port: 8081
+          interval: 5s
+          timeout: 2s
+        servers:
+          - url: http://order:8080
+
     catalogue:
       loadBalancer:
         healthCheck:

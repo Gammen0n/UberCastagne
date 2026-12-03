@@ -1,3 +1,4 @@
+import { useAuth } from 'react-oidc-context'
 import { useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { Info } from 'lucide-react'
@@ -10,6 +11,7 @@ import { ErrorBanner } from '../components/states.jsx'
 import { useApi } from '../lib/api.js'
 import { EMPTY, formatCode, formatDateTime, formatMoney } from '../lib/format.js'
 import { demoOrder } from './demoOrder.js'
+import OrderActions from './OrderActions.jsx'
 
 const REFRESH_MS = 5000
 
@@ -46,9 +48,11 @@ function SummarySkeleton() {
 
 export default function OrderTracking() {
   const { id } = useParams()
+  const auth = useAuth()
   const isDemo = id === 'demo'
   const demoLoader = useCallback(() => demoOrder(), [])
-  const { status, data: order, error, reload } = useApi(`/api/orders/${encodeURIComponent(id)}`, {
+  const { status, data: order, error, reload } = useApi(`/api/v1/orders/${encodeURIComponent(id)}`, {
+    accessToken: auth.user?.access_token,
     loader: isDemo ? demoLoader : undefined,
     refreshMs: isDemo ? undefined : REFRESH_MS,
   })
@@ -66,7 +70,7 @@ export default function OrderTracking() {
           <div className="banner-body">
             <p className="banner-title">Demo data</p>
             <p className="banner-message">
-              This page shows a fictitious order. Real orders will appear here once the Order service is available.
+              This example shows how an order is tracked when one fighter declines.
             </p>
           </div>
         </div>
@@ -84,10 +88,25 @@ export default function OrderTracking() {
       {order && (
         <div className="tracking">
           <Summary order={order} />
+          {!isDemo && <OrderActions key={id} order={order} reload={reload} accessToken={auth.user?.access_token} />}
           <section className="panel" aria-labelledby="steps-title">
             <h2 id="steps-title" className="section-title">Steps</h2>
             <StepTimeline steps={order.steps} />
           </section>
+          {!!order.timeline?.length && (
+            <section className="panel" aria-labelledby="history-title">
+              <h2 id="history-title" className="section-title">History</h2>
+              <ol className="order-list">
+                {order.timeline.map(event => (
+                  <li key={event.id}>
+                    <time dateTime={event.occurredAt}>{formatDateTime(event.occurredAt)}</time>
+                    {' · '}{formatCode(event.step ? `${event.step} ${event.type}` : event.type)}
+                    {event.reason && <p>{event.reason}</p>}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
       )}
     </>

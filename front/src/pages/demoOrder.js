@@ -1,4 +1,4 @@
-// Demo data for /orders/demo only, shown with a "Demo data" banner until the Order service exists.
+// Example data for /orders/demo only.
 // It follows the Order and Step schemas of the SAD (section 3.3) and replays Sequence 2:
 // a Show where fighter B declines, so fighter A's reserved slot is compensated.
 // `fighters`, `venue` and `steps[].updatedAt` are not in the SAD schema yet; see the PR notes.

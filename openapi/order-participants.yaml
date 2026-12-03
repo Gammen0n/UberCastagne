@@ -1,0 +1,269 @@
+openapi: 3.1.0
+info:
+  title: UberCastagne Order participant APIs
+  version: 1.0.0
+  description: Quotes and reservations used by Order. Only the fighter inbox and decisions are routed through Traefik.
+security:
+  - serviceToken: []
+paths:
+  /internal/catalogue/fighters/{id}/quote:
+    servers:
+      - url: http://catalogue:8080
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: quoteFighter
+      parameters:
+        - name: package
+          in: query
+          required: true
+          schema: { enum: [DUEL, SHOW] }
+        - name: discipline
+          in: query
+          required: true
+          schema: { type: string }
+        - name: startsAt
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: endsAt
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The fighter rate and current availability.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fighterId: { type: string, format: uuid }
+                  displayName: { type: string }
+                  priceCents: { type: integer, minimum: 0 }
+                  currency: { type: string }
+                  available: { type: boolean }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /internal/catalogue/bookings:
+    servers:
+      - url: http://catalogue:8080
+    post:
+      operationId: requestFighterBooking
+      parameters:
+        - $ref: './order.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, fighterId, step, packageType, discipline, startsAt, endsAt]
+              properties:
+                orderId: { type: string, format: uuid }
+                fighterId: { type: string, format: uuid }
+                step: { enum: [FIGHTER, FIGHTER_A, FIGHTER_B] }
+                packageType: { enum: [DUEL, SHOW] }
+                discipline: { type: string }
+                startsAt: { type: string, format: date-time }
+                endsAt: { type: string, format: date-time }
+      responses:
+        '202':
+          description: The request was stored. Location is the status URL.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /internal/catalogue/bookings/{id}:
+    servers:
+      - url: http://catalogue:8080
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getFighterBooking
+      responses:
+        '200': { $ref: '#/components/responses/Booking' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /internal/catalogue/bookings/{id}/release:
+    servers:
+      - url: http://catalogue:8080
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: releaseFighterBooking
+      responses:
+        '200': { $ref: '#/components/responses/Booking' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /api/v1/fighter-bookings:
+    get:
+      operationId: listMyFighterBookings
+      security:
+        - userToken: []
+      responses:
+        '200':
+          description: The caller's upcoming booking requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Booking' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /api/v1/fighter-bookings/{id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: decideFighterBooking
+      security:
+        - userToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accept]
+              properties:
+                accept: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/Booking' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /api/v1/fighter-bookings/{id}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: withdrawFighterBooking
+      security:
+        - userToken: []
+      responses:
+        '200': { $ref: '#/components/responses/Booking' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /internal/venues/slots/{id}/quote:
+    servers:
+      - url: http://venues:8080
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: quoteVenueSlot
+      responses:
+        '200':
+          description: The venue, slot price and current availability.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  slotId: { type: string, format: uuid }
+                  venueId: { type: string, format: uuid }
+                  name: { type: string }
+                  city: { type: string }
+                  priceCents: { type: integer, minimum: 0 }
+                  currency: { type: string }
+                  startsAt: { type: string, format: date-time }
+                  endsAt: { type: string, format: date-time }
+                  available: { type: boolean }
+                  disciplines:
+                    type: array
+                    items: { type: string }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /internal/venues/holds:
+    servers:
+      - url: http://venues:8080
+    post:
+      operationId: createVenueHold
+      parameters:
+        - $ref: './order.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, slotId]
+              properties:
+                orderId: { type: string, format: uuid }
+                slotId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The slot is held for up to 72 hours. Location is the status URL.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hold' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /internal/venues/holds/{id}:
+    servers:
+      - url: http://venues:8080
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getVenueHold
+      responses:
+        '200': { $ref: '#/components/responses/Hold' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /internal/venues/holds/{id}/confirm:
+    servers:
+      - url: http://venues:8080
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: confirmVenueHold
+      responses:
+        '200': { $ref: '#/components/responses/Hold' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+  /internal/venues/holds/{id}/release:
+    servers:
+      - url: http://venues:8080
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: releaseVenueHold
+      responses:
+        '200': { $ref: '#/components/responses/Hold' }
+        default: { $ref: './order.yaml#/components/responses/Problem' }
+components:
+  securitySchemes:
+    userToken: { type: http, scheme: bearer, bearerFormat: JWT }
+    serviceToken: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Booking:
+      description: Current fighter booking.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Booking' }
+    Hold:
+      description: Current venue hold.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Hold' }
+  schemas:
+    Booking:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        step: { enum: [FIGHTER, FIGHTER_A, FIGHTER_B] }
+        status: { enum: [PENDING, ACCEPTED, DECLINED, EXPIRED, CANCELLED] }
+        deadline: { type: string, format: date-time }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+    Hold:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        slotId: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        status: { enum: [HELD, CONFIRMED, RELEASED, EXPIRED] }
+        expiresAt: { type: string, format: date-time }

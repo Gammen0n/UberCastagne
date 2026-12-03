@@ -57,6 +57,12 @@ public class PaymentService {
         return Dtos.PaymentView.of(payments.find(id).orElseThrow(Problems::notFound));
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> latestEvent(UUID paymentId, String step) {
+        var payment = payments.find(paymentId).orElseThrow(Problems::notFound);
+        return outbox.latest(payment.orderId(), step);
+    }
+
     @Transactional
     public StoredResponse create(UUID key, Dtos.CreatePayment request) {
         return idempotency.execute(key, "create", json(request), () -> {

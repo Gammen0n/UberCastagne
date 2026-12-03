@@ -19,6 +19,11 @@
     "dockerfile": "services/venues/Dockerfile",
     "inputs": ["services/venues/pom.xml", "services/venues/src", "services/read-api"]
   },
+  "order": {
+    "context": "services",
+    "dockerfile": "services/order/Dockerfile",
+    "inputs": ["services/order/pom.xml", "services/order/src", "services/read-api"]
+  },
   "migrate": {
     "context": ".",
     "dockerfile": "infra/migrate.Dockerfile",

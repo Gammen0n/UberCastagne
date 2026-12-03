@@ -58,6 +58,13 @@ public class OutboxService {
                 .update();
     }
 
+    public java.util.Optional<String> latest(UUID orderId, String step) {
+        return jdbc.sql("""
+                SELECT payload::text FROM outbox WHERE order_id = :orderId AND step = :step
+                ORDER BY sequence DESC LIMIT 1
+                """).param("orderId", orderId).param("step", step).query(String.class).optional();
+    }
+
     private String json(CallbackEvent event) {
         try {
             return mapper.writeValueAsString(event);
