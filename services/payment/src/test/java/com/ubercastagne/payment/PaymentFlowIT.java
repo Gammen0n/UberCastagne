@@ -46,7 +46,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 // Spring Boot turns metrics export off in tests; the Prometheus endpoint is part of what is tested here.
 @AutoConfigureObservability
-class PaymentFlowTest {
+class PaymentFlowIT {
 
     private static final String JWT_SECRET = "test-service-jwt-secret-at-least-32-characters";
     private static final String WEBHOOK_SECRET = "test-webhook-secret-at-least-32-characters";
