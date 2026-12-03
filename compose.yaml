@@ -11,7 +11,8 @@ services:
       - backend
     depends_on:
       - front
-      - back
+      - catalogue
+      - venues
 
   front:
     build:
@@ -27,19 +28,34 @@ services:
     networks:
       - edge
 
-  back:
+  catalogue:
     build:
-      context: ./back
-    working_dir: /app
-    # Install first: the node_modules volume would otherwise keep an outdated set of packages.
-    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
-    volumes:
-      - ./back:/app
-      - back_node_modules:/app/node_modules
+      context: ./services
+      dockerfile: catalogue/Dockerfile
     environment:
       PGHOST: postgres
       PGPORT: 5432
       CATALOGUE_DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:?copier .env.example en .env}
+    networks:
+      - backend
+      - data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      start_period: 30s
+
+  venues:
+    build:
+      context: ./services
+      dockerfile: venues/Dockerfile
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
       VENUES_DB_PASSWORD: ${VENUES_DB_PASSWORD:?copier .env.example en .env}
     networks:
       - backend
@@ -47,15 +63,19 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+      start_period: 30s
 
   # One-shot: applies pending migrations (and demo seeds) to every database except payment
   # (the payment service runs its own, with Flyway), then exits.
-  # It reuses the back image only for Node and the pg driver.
   migrate:
     build:
-      context: ./back
-    working_dir: /app
-    command: node db/migrate.mjs
+      context: .
+      dockerfile: infra/migrate.Dockerfile
     volumes:
       - ./db:/app/db:ro
     environment:
@@ -160,7 +180,6 @@ networks:
 
 volumes:
   front_node_modules:
-  back_node_modules:
   postgres_data:
 
 # Valeurs tirées du .env, mais remises aux conteneurs sous forme de fichiers plutôt que de variables d'environnement.

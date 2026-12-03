@@ -73,7 +73,7 @@ Autres variables : `PGHOST`, `PGPORT`, `PROVIDER_BASE_URL`, `CALLBACK_ALLOWED_HO
 | Disjoncteur | `minimum-number-of-calls: 10` (guide 7.4) | 20 | Aligné sur le dossier (§4 et ADR-08 : « 50 % d'échecs sur 20 appels ») |
 | Issues des callbacks | `ACCEPTED` / `DECLINED` (guide 7.3) | `AUTHORISED`, `REFUSED`, `PENDING`, `CAPTURED`, `RELEASED`, `REFUNDED`, `PAID_OUT`, `FAILED` | Noms du dossier (séquence 1, schéma `Payment`) ; contrat dans `openapi/payment.yaml`. Order doit utiliser ces valeurs |
 | Issue `PENDING` | à déclarer dans `common.yaml` | déclarée dans `openapi/payment.yaml` | `common.yaml` n'existe pas encore |
-| Jetons de service | Keycloak, client credentials, rôles dans `realm_access.roles` | Jeton HS256 signé avec `SERVICE_JWT_SECRET`, rôles dans `roles` | Provisoire, en attendant le fournisseur d'identité : Keycloak (ADR-05, contrat commun) ou Zitadel (frontend de `dev`), encore à confirmer par l'équipe (docs/architecture-cible.md). Les jetons de service viendront de ce fournisseur (client credentials), validés par JWKS |
+| Jetons de service | Keycloak, client credentials, rôles dans `realm_access.roles` | Jeton HS256 signé avec `SERVICE_JWT_SECRET`, rôles dans `roles` | Provisoire avant l’intégration des clients de service Zitadel. Les services utiliseront le flux client credentials et valideront les JWT via JWKS |
 | Migrations | `db/migrations` appliquées par le service `migrate` (convention du dépôt) | Flyway dans le service, base `payment` exclue de `migrate` | Le guide (étape 3) place les migrations dans chaque service ; le service reste déployable seul |
 | Accès aux données | Spring Data JPA, `ddl-auto: validate` | JdbcClient et SQL explicite | Verrous (`FOR UPDATE SKIP LOCKED`), types énumérés PostgreSQL et requêtes de réservation plus lisibles en SQL |
 | Format des journaux | `logstash` | `ecs` | Les deux sont du JSON structuré lisible par Loki |
@@ -88,5 +88,4 @@ Autres variables : `PGHOST`, `PGPORT`, `PROVIDER_BASE_URL`, `CALLBACK_ALLOWED_HO
 
 ## Pas encore fait
 
-- Jetons de service émis par le fournisseur d'identité retenu, Keycloak ou Zitadel (voir les écarts).
-- Image et conteneur du paiement dans le déploiement de production (`infra/service-images.json`, `infra/compose.production.yaml`).
+- Intégration des jetons de service Zitadel (voir les écarts).

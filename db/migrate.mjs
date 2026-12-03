@@ -8,7 +8,7 @@
 // that was already applied stops the run, because the change would never reach existing databases.
 // Write a new migration instead.
 //
-// Run by the "migrate" service in compose.yaml before the back starts:
+// Run by the "migrate" service in compose.yaml before Catalogue and Venues start:
 //   docker compose run --rm migrate
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'

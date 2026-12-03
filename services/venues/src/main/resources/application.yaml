@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: venues
+  datasource:
+    url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/venues?connectTimeout=2
+    username: venues_svc
+    password: ${VENUES_DB_PASSWORD}
+    hikari:
+      connection-timeout: 2000
+      connection-init-sql: SET statement_timeout = '2s'
+  mvc:
+    problemdetails:
+      enabled: true
+management:
+  server:
+    port: 8081
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db

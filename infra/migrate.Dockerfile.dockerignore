@@ -1,8 +1,7 @@
 *
-!back/
-!back/package.json
-!back/package-lock.json
 !db/
+!db/package.json
+!db/package-lock.json
 !db/migrate.mjs
 !db/migrations/
 !db/migrations/**

@@ -59,6 +59,19 @@ jobs:
             versioned=$("${request[@]}" "$gateway/api/v1/$resource?limit=1")
             jq --exit-status '.items | length == 1' <<< "$versioned"
             diff -u <(jq -S . <<< "$legacy") <(jq -S . <<< "$versioned")
+            id=$(jq -er '.items[0].id' <<< "$versioned")
+            cursor=$(jq -er '.nextCursor' <<< "$versioned")
+            "${request[@]}" --get --data-urlencode "cursor=$cursor" \
+              "$gateway/api/v1/$resource?limit=1" | jq -e --arg id "$id" '.items | length == 1 and .[0].id != $id'
+            profile=$("${request[@]}" "$gateway/api/v1/$resource/$id")
+            jq -e --arg id "$id" '.id == $id' <<< "$profile"
+            if [[ "$resource" == fighters ]]; then
+              jq -e '(.rates | type == "object") and (.reviews | type == "array") and
+                     (.upcomingAvailability | type == "array")' <<< "$profile"
+            else
+              "${request[@]}" "$gateway/api/v1/venues/$id/slots?limit=1" |
+                jq -e '.items | length == 1 and (.[0] | has("startsAt") and has("available") and has("price"))'
+            fi
           done
           for path in /internal/payments /webhooks/provider /actuator/health /control/stats /api/v1/unknown; do
             status=$(curl --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "$gateway$path")
@@ -84,7 +97,6 @@ jobs:
       - name: Exécuter les suites npm disponibles
         run: |
           docker compose exec -T front npm test --if-present
-          docker compose exec -T back npm test --if-present
 
       - name: Afficher les journaux en cas d’échec
         if: failure()
