@@ -31,6 +31,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
@@ -200,7 +201,9 @@ class PaymentFlowIT {
 
     // --- idempotency ------------------------------------------------------------------------------------------
 
+    /** Regression of experiment E8 (2026-11-30): the replay must be the first answer byte for byte. */
     @Test
+    @Tag("regression")
     void sameKeyAndBodyReplaysTheResponseWithNoSecondEffect() throws Exception {
         UUID orderId = UUID.randomUUID();
         UUID key = UUID.randomUUID();
